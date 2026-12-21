@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1024">
+    <title>Admin - Leaderboard Control</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body { background-color: #090b0f; color: #f1f5f9; font-family: sans-serif; text-align: center; padding: 24px; margin: 0; min-width: 1024px; }
+        h2 { margin: 0 0 16px; font-weight: 800; letter-spacing: 0.02em; }
+        .box { background: #12161f; padding: 22px; border-radius: 12px; margin-top: 16px; border: 1px solid #242c3d; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); max-width: 680px; margin-left: auto; margin-right: auto; }
+        input { width: 92%; padding: 12px; margin: 10px auto; border-radius: 8px; border: 1px solid #242c3d; background: #0c0f16; color: #f1f5f9; text-align: center; font-size: 15px; outline: none; display: block; }
+        input:focus { border-color: #06b6d4; box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2); }
+
+        .search-row { display: flex; gap: 10px; width: 92%; margin: 10px auto; }
+        .search-row input { margin: 0; flex: 1; }
+        .search-btn { background: #38bdf8; color: #061217; border: none; padding: 0 18px; border-radius: 8px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+        .search-btn:hover { background: #7dd3fc; }
+        .all-users-btn { background: #a855f7; color: #ffffff; border: none; padding: 0 18px; border-radius: 8px; font-weight: 800; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+        .all-users-btn:hover { background: #c084fc; }
+
+        .user-preview-box {
+            display: none;
+            background: #0c0f16;
+            border: 1px solid #242c3d;
+            border-radius: 12px;
+            padding: 16px;
+            width: 92%;
+            margin: 14px auto;
+            text-align: center;
+        }
+        .user-preview-dp {
+            width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #06b6d4; display: block; margin: 0 auto 10px;
+        }
+        .user-preview-name { font-weight: 800; font-size: 16px; color: #fff; margin-bottom: 4px; }
+        .user-preview-meta { font-size: 13px; color: #94a3b8; margin: 2px 0; }
+        .user-preview-points { font-size: 14px; font-weight: 800; color: #facc15; margin-top: 6px; }
+        .user-preview-kills { font-size: 13px; font-weight: 700; color: #10b981; margin-top: 4px; }
+
+        button.update-btn { background: #06b6d4; color: #061217; border: none; padding: 15px 30px; border-radius: 8px; font-weight: 800; cursor: pointer; margin-top: 12px; width: 92%; text-transform: uppercase; letter-spacing: 0.04em; }
+        button.update-btn:hover { background: #22d3ee; }
+
+        .toggle-bar { display: flex; align-items: center; justify-content: space-between; background: #171c28; border: 1px solid #242c3d; border-radius: 10px; padding: 14px 18px; margin: 0 auto 14px; max-width: 680px; }
+        .toggle-btn { border: none; border-radius: 8px; padding: 10px 22px; font-weight: 800; cursor: pointer; text-transform: uppercase; }
+        .toggle-on { background: #10b981; color: #061217; }
+        .toggle-off { background: #f43f5e; color: #fff; }
+
+        .admin-list { margin-top: 24px; text-align: left; background: #12161f; padding: 18px; border-radius: 12px; border: 1px solid #242c3d; max-width: 680px; margin-left: auto; margin-right: auto; }
+        .player-item { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #242c3d; padding: 10px 0; gap: 10px; }
+        .player-info { display: flex; align-items: center; flex: 1; }
+        .player-item img { width: 45px; height: 45px; border-radius: 50%; margin-right: 12px; border: 1px solid #06b6d4; object-fit: cover; }
+        .rank-tag { background: rgba(6, 182, 212, 0.16); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.4); width: 38px; text-align: center; padding: 4px 0; border-radius: 6px; font-size: 12px; margin-right: 10px; font-weight: bold; }
+        .player-actions { display: flex; gap: 6px; flex-shrink: 0; }
+        .del-pts-btn { background: rgba(250, 204, 21, 0.16); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.45); padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .del-pts-btn:hover { background: #eab308; color: #090b0f; }
+        .del-btn { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .del-btn:hover { background: #f43f5e; color: #fff; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(9, 11, 15, 0.86); z-index: 1500; justify-content: center; align-items: center; }
+        .modal-content { background: #12161f; width: 90%; max-width: 460px; max-height: 75vh; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #242c3d; }
+        .modal-header { padding: 15px 18px; background: #171c28; font-weight: 800; border-bottom: 1px solid #242c3d; display: flex; justify-content: space-between; align-items: center; }
+        .modal-search { width: 92%; margin: 12px auto 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid #242c3d; background: #0c0f16; color: #fff; text-align: left; font-size: 14px; }
+        .user-list-scroll { flex: 1; overflow-y: auto; padding: 8px 12px; text-align: left; }
+        .user-item { display: flex; align-items: center; padding: 10px; border-bottom: 1px solid #242c3d; cursor: pointer; border-radius: 8px; }
+        .user-item:hover { background: #171c28; }
+        .user-item img { width: 46px; height: 46px; border-radius: 50%; margin-right: 12px; border: 1px solid #06b6d4; object-fit: cover; flex-shrink: 0; }
+        .user-item-name { display: block; font-weight: 700; font-size: 14px; color: #fff; }
+        .user-item-phone { display: block; font-size: 12px; color: #38bdf8; }
+        .user-item-email { display: block; font-size: 11px; color: #94a3b8; }
+        .user-item-wallet { display: block; font-size: 12px; font-weight: 700; color: #facc15; margin-top: 2px; }
+
+        #customModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(9, 11, 15, 0.84); z-index: 2000; justify-content: center; align-items: center; }
+        .custom-modal-content { background: #12161f; padding: 22px; border-radius: 12px; width: 85%; max-width: 320px; border: 1px solid #242c3d; text-align: center; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+        .modal-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-cancel { background: #171c28; color: #f1f5f9; border: 1px solid #242c3d; }
+        .btn-danger { background: #f43f5e; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h2>Leaderboard Admin (Kills Points Top 50)</h2>
+
+    <div class="toggle-bar">
+        <div>
+            <strong>Leaderboard Status:</strong>
+            <span id="lbStatusText" style="color:#10b981; margin-left:8px; font-weight:800;">ON</span>
+        </div>
+        <button id="toggleLeaderboardBtn" class="toggle-btn toggle-on" onclick="toggleLeaderboard()">ON</button>
+    </div>
+
+    <div class="box">
+        <p style="margin:0 0 8px; font-size: 12px; color: #38bdf8; font-weight: 700;">Email ya Phone Number se User Search karein ya All Users se select karein</p>
+        <div class="search-row">
+            <input type="text" id="user-search-input" placeholder="Enter Email OR Phone Number">
+            <button type="button" class="search-btn" onclick="searchMatchedUser()">SEARCH</button>
+            <button type="button" class="all-users-btn" onclick="openAllUsersModal()">
+                <i class="bi bi-people-fill"></i> ALL USERS
+            </button>
+        </div>
+
+        <div id="user-preview-box" class="user-preview-box">
+            <img id="user-preview-dp" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" alt="DP" class="user-preview-dp">
+            <div id="user-preview-name" class="user-preview-name">No Name</div>
+            <div id="user-preview-email" class="user-preview-meta">Email: No Email</div>
+            <div id="user-preview-phone" class="user-preview-meta">Phone: No Number</div>
+            <div id="user-preview-points" class="user-preview-points">Points: 0</div>
+            <div id="user-preview-kills" class="user-preview-kills">Current Kills: 0</div>
+        </div>
+
+        <input type="number" id="p-kills" min="0" placeholder="Add Kills (+)">
+        <button type="button" class="update-btn" onclick="saveKills()">Save</button>
+    </div>
+
+    <div class="modal-overlay" id="allUsersModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>All Users</span>
+                <i class="bi bi-x-lg" style="cursor:pointer;" onclick="closeAllUsersModal()"></i>
+            </div>
+            <input type="text" id="modal-user-filter" class="modal-search" placeholder="Filter by name, phone or email..." oninput="renderAllUsersList()">
+            <div class="user-list-scroll" id="all-users-list"></div>
+        </div>
+    </div>
+
+    <div id="customModal">
+        <div class="custom-modal-content">
+            <h3 id="modalTitle">Confirmation</h3>
+            <p id="modalText">Are you sure?</p>
+            <div class="modal-buttons">
+                <button class="modal-btn btn-cancel" onclick="closeConfirmModal()">Cancel</button>
+                <button class="modal-btn btn-danger" id="modalOkBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-list">
+        <h3>Current Rankings (Top 50 — Kills First, Then Points)</h3>
+        <div id="player-container"></div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyANjbQLKEpV0Mj5e5PJzCPZvFo8a5vzy_k",
+            authDomain: "ff-tournamint-323ac.firebaseapp.com",
+            databaseURL: "https://ff-tournamint-323ac-default-rtdb.firebaseio.com",
+            projectId: "ff-tournamint-323ac",
+            storageBucket: "ff-tournamint-323ac.firebasestorage.app",
+            appId: "1:157085748163:web:848536d10ae58d32398b76"
+        };
+        if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+        const database = firebase.database();
+
+        const MAX_LEADERBOARD_USERS = 50;
+        let usersCache = {};
+        let depositsCache = {};
+        let existingLbCache = {};
+        let excludedLbCache = {};
+        let pointsResetCache = {};
+        let selectedUserUid = null;
+        let isLeaderboardEnabled = true;
+
+        let lbLoaded = false;
+        let usersLoaded = false;
+        let depositsLoaded = false;
+        let seenDepositSignatures = new Set();
+        let depositsBaselineReady = false;
+
+        function getUserName(u) {
+            const val = (u && (u.name || u.displayName || u.username) || '').toString().trim();
+            return val || 'No Name';
+        }
+        function getUserPhone(u) {
+            const val = (u && (u.phone || u.phoneNumber || u.mobile) || '').toString().trim();
+            return val || 'No Number';
+        }
+        function getUserEmail(u) {
+            const val = (u && u.email || '').toString().trim();
+            return val || 'No Email';
+        }
+        function getUserDepositPoints(uid) {
+            const totals = computeDepositTotals();
+            return Number(totals[uid] || 0);
+        }
+        function extractDepositUid(d) {
+            if (!d || typeof d !== 'object') return null;
+            return (d.userId || d.uid || d.user_id || '').toString().trim() || null;
+        }
+        function isDepositSuccess(status) {
+            const s = (status || '').toString().trim().toLowerCase();
+            return s === 'success' || s === 'successful' || s === 'approved' || s === 'completed' || s === 'paid';
+        }
+        function getDepositSignature(depKey, d) {
+            const uid = extractDepositUid(d);
+            return `${depKey}_${uid}_${(d && d.status) || ''}_${(d && d.amount) || 0}`;
+        }
+
+        database.ref('settings/leaderboardEnabled').on('value', (snap) => {
+            isLeaderboardEnabled = snap.exists() ? Boolean(snap.val()) : true;
+            const btn = document.getElementById('toggleLeaderboardBtn');
+            const txt = document.getElementById('lbStatusText');
+            if (isLeaderboardEnabled) {
+                btn.textContent = 'ON';
+                btn.className = 'toggle-btn toggle-on';
+                txt.textContent = 'ON';
+                txt.style.color = '#10b981';
+            } else {
+                btn.textContent = 'OFF';
+                btn.className = 'toggle-btn toggle-off';
+                txt.textContent = 'OFF';
+                txt.style.color = '#f43f5e';
+            }
+        });
+
+        function toggleLeaderboard() {
+            database.ref('settings/leaderboardEnabled').set(!isLeaderboardEnabled);
+        }
+
+        function openAllUsersModal() {
+            document.getElementById('modal-user-filter').value = '';
+            document.getElementById('allUsersModal').style.display = 'flex';
+            renderAllUsersList();
+        }
+        function closeAllUsersModal() {
+            document.getElementById('allUsersModal').style.display = 'none';
+        }
+
+        function renderAllUsersList() {
+            const container = document.getElementById('all-users-list');
+            const filter = (document.getElementById('modal-user-filter').value || '').trim().toLowerCase();
+            container.innerHTML = '';
+
+            const entries = Object.entries(usersCache || {});
+            if (!entries.length) {
+                container.innerHTML = '<p style="text-align:center; padding:16px; color:#94a3b8;">Loading users...</p>';
+                return;
+            }
+
+            let count = 0;
+            entries.forEach(([uid, u]) => {
+                if (!u || typeof u !== 'object') return;
+                const name = getUserName(u);
+                const phone = getUserPhone(u);
+                const email = getUserEmail(u);
+                const depositPts = getUserDepositPoints(uid);
+                const photo = u.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+
+                if (
+                    filter &&
+                    !name.toLowerCase().includes(filter) &&
+                    !phone.toLowerCase().includes(filter) &&
+                    !email.toLowerCase().includes(filter) &&
+                    !String(depositPts).toLowerCase().includes(filter)
+                ) {
+                    return;
+                }
+                count++;
+
+                const row = document.createElement('div');
+                row.className = 'user-item';
+                row.onclick = () => {
+                    document.getElementById('user-search-input').value =
+                        (u.phone && u.phone.toString().trim()) ||
+                        (u.email && u.email.toString().trim()) ||
+                        name;
+                    renderUserPreview(uid, u);
+                    closeAllUsersModal();
+                };
+                row.innerHTML = `
+                    <img src="${photo}">
+                    <div>
+                        <span class="user-item-name">${name}</span>
+                        <span class="user-item-phone">Phone: ${phone}</span>
+                        <span class="user-item-email">Email: ${email}</span>
+                        <span class="user-item-wallet"> Points: ${depositPts}</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            if (count === 0) {
+                container.innerHTML = '<p style="text-align:center; padding:16px; color:#94a3b8;">Koi user nahi mila.</p>';
+            }
+        }
+
+        function showConfirm(title, text, callback) {
+            document.getElementById("modalTitle").innerText = title;
+            document.getElementById("modalText").innerText = text;
+            const okBtn = document.getElementById("modalOkBtn");
+            document.getElementById("customModal").style.display = "flex";
+            okBtn.onclick = function() { closeConfirmModal(); callback(); };
+        }
+        function closeConfirmModal() {
+            document.getElementById("customModal").style.display = "none";
+        }
+
+        function computeDepositTotals() {
+            const totals = {};
+            Object.values(depositsCache || {}).forEach((d) => {
+                const uid = extractDepositUid(d);
+                if (!uid || !isDepositSuccess(d && d.status)) return;
+                const amt = parseFloat(d.amount || 0);
+                if (amt > 0) {
+                    totals[uid] = (totals[uid] || 0) + amt;
+                }
+            });
+            return totals;
+        }
+
+        function findUserByQuery(query) {
+            const q = (query || "").trim().toLowerCase();
+            if (!q) return null;
+            for (const [uid, user] of Object.entries(usersCache || {})) {
+                const email = (user.email || "").trim().toLowerCase();
+                const phone = getUserPhone(user).toLowerCase();
+                if (email === q || phone === q) {
+                    return { uid, user };
+                }
+            }
+            return null;
+        }
+
+        function getActiveKillsForUser(uid) {
+            if (excludedLbCache[uid]) return 0;
+            const prevLb = existingLbCache[uid];
+            if (!prevLb || prevLb.kills === undefined) return 0;
+            const parsed = parseInt(prevLb.kills, 10);
+            return isNaN(parsed) ? 0 : parsed;
+        }
+
+        function renderUserPreview(uid, user) {
+            selectedUserUid = uid;
+            const totals = computeDepositTotals();
+            const prevLb = existingLbCache[uid] || {};
+            const points = pointsResetCache[uid]
+                ? 0
+                : Number(totals[uid] !== undefined ? totals[uid] : (prevLb.points || 0));
+            const currentKills = getActiveKillsForUser(uid);
+
+            document.getElementById('user-preview-dp').src = user.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+            document.getElementById('user-preview-name').textContent = getUserName(user);
+            document.getElementById('user-preview-email').textContent = 'Email: ' + getUserEmail(user);
+            document.getElementById('user-preview-phone').textContent = 'Phone: ' + getUserPhone(user);
+            document.getElementById('user-preview-points').textContent = 'Points: ' + points;
+            document.getElementById('user-preview-kills').textContent = 'Current Kills: ' + currentKills;
+            document.getElementById('user-preview-box').style.display = 'block';
+
+            document.getElementById('p-kills').value = '';
+        }
+
+        function searchMatchedUser() {
+            const query = document.getElementById('user-search-input').value.trim();
+            const box = document.getElementById('user-preview-box');
+            selectedUserUid = null;
+
+            if (!query) {
+                box.style.display = 'none';
+                alert("Email ya Phone Number likhein!");
+                return;
+            }
+
+            const match = findUserByQuery(query);
+            if (match) {
+                renderUserPreview(match.uid, match.user);
+            } else {
+                box.style.display = 'none';
+                alert("User nahi mila!");
+            }
+        }
+
+        function saveKills() {
+            const rawKills = document.getElementById('p-kills').value;
+            const addKillsVal = parseInt(rawKills, 10);
+            if (!selectedUserUid) return alert("Pehle User select ya search karein!");
+            if (rawKills === '' || isNaN(addKillsVal) || addKillsVal < 0) return alert("Valid kills likhein!");
+
+            const wasExcluded = Boolean(excludedLbCache[selectedUserUid]);
+            const prevKills = wasExcluded ? 0 : getActiveKillsForUser(selectedUserUid);
+            const totalKills = prevKills + addKillsVal;
+
+            const user = usersCache[selectedUserUid] || {};
+            const totals = computeDepositTotals();
+            const prev = existingLbCache[selectedUserUid] || {};
+            const points = pointsResetCache[selectedUserUid]
+                ? 0
+                : Number(totals[selectedUserUid] !== undefined ? totals[selectedUserUid] : (prev.points || 0));
+
+            delete excludedLbCache[selectedUserUid];
+
+            const payload = {
+                uid: selectedUserUid,
+                name: getUserName(user) !== 'No Name' ? getUserName(user) : (prev.name || 'No Name'),
+                photo: user.profilePic || prev.photo || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
+                kills: totalKills,
+                points: points
+            };
+
+            existingLbCache[selectedUserUid] = { ...prev, ...payload };
+
+            Promise.all([
+                database.ref('LeaderboardExcluded/' + selectedUserUid).remove(),
+                database.ref('Leaderboard/' + selectedUserUid).update(payload)
+            ]).then(() => {
+                document.getElementById('p-kills').value = '';
+                document.getElementById('user-preview-kills').textContent = 'Current Kills: ' + totalKills;
+                alert(`Kills Added! Total: ${totalKills}`);
+                rebuildAndRenderLeaderboard(true);
+            }).catch((err) => {
+                alert("Error saving kills: " + err.message);
+            });
+        }
+
+        function autoPushDepositUserToLeaderboard(uid) {
+            const totals = computeDepositTotals();
+            const depPts = Number(totals[uid] || 0);
+            if (!uid || depPts <= 0) return;
+
+            delete pointsResetCache[uid];
+
+            const user = usersCache[uid] || {};
+            const prev = existingLbCache[uid] || {};
+            const kills = prev.kills !== undefined ? parseInt(prev.kills, 10) : 0;
+
+            const payload = {
+                uid: uid,
+                name: getUserName(user) !== 'No Name' ? getUserName(user) : (prev.name || 'No Name'),
+                photo: user.profilePic || prev.photo || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
+                kills: isNaN(kills) ? 0 : kills,
+                points: depPts
+            };
+
+            delete excludedLbCache[uid];
+            existingLbCache[uid] = { ...prev, ...payload };
+
+            database.ref('LeaderboardPointsReset/' + uid).remove();
+            database.ref('LeaderboardExcluded/' + uid).remove();
+            database.ref('Leaderboard/' + uid).update(payload);
+        }
+
+        function rebuildAndRenderLeaderboard(syncToDb = false) {
+            const canSync = syncToDb && lbLoaded && usersLoaded && depositsLoaded;
+
+            const depositTotals = computeDepositTotals();
+            const merged = {};
+
+            Object.entries(existingLbCache || {}).forEach(([key, entry]) => {
+                if (!entry || typeof entry !== 'object') return;
+                const uid = entry.uid || key;
+                if (excludedLbCache[uid]) return;
+
+                const user = usersCache[uid];
+                const depPts = pointsResetCache[uid]
+                    ? 0
+                    : (depositTotals[uid] !== undefined ? Number(depositTotals[uid]) : Number(entry.points || 0));
+
+                merged[uid] = {
+                    key: uid,
+                    name: user ? getUserName(user) : (entry.name || "No Name"),
+                    photo: user ? (user.profilePic || entry.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png") : (entry.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png"),
+                    kills: parseInt(entry.kills || 0, 10),
+                    points: depPts
+                };
+            });
+
+            Object.entries(depositTotals).forEach(([uid, depPts]) => {
+                if (excludedLbCache[uid] || pointsResetCache[uid]) return;
+                const user = usersCache[uid] || {};
+                const prev = merged[uid] || {};
+
+                merged[uid] = {
+                    key: uid,
+                    name: user ? getUserName(user) : (prev.name || "No Name"),
+                    photo: user.profilePic || prev.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png",
+                    kills: prev.kills !== undefined ? parseInt(prev.kills, 10) : 0,
+                    points: Number(depPts || 0)
+                };
+            });
+
+            const list = Object.values(merged)
+                .sort((a, b) => (Number(b.kills || 0) - Number(a.kills || 0)) || (Number(b.points || 0) - Number(a.points || 0)))
+                .slice(0, MAX_LEADERBOARD_USERS);
+
+            const container = document.getElementById('player-container');
+            container.innerHTML = "";
+
+            const updates = {};
+            list.forEach((p, idx) => {
+                const rank = idx + 1;
+                updates[p.key] = {
+                    uid: p.key,
+                    name: p.name,
+                    photo: p.photo,
+                    kills: p.kills,
+                    points: p.points,
+                    rank
+                };
+
+                container.innerHTML += `
+                    <div class="player-item">
+                        <div class="player-info">
+                            <span class="rank-tag">#${rank}</span>
+                            <img src="${p.photo}">
+                            <div>
+                                <strong>${p.name}</strong><br>
+                                <small style="color:#10b981">Kills: ${p.kills} | Points: ${p.points}</small>
+                            </div>
+                        </div>
+                        <div class="player-actions">
+                            <button class="del-pts-btn" onclick="deletePlayerPoints('${p.key}')">DELETE POINT</button>
+                            <button class="del-btn" onclick="deletePlayer('${p.key}')">DEL</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (canSync && Object.keys(updates).length > 0) {
+                database.ref('Leaderboard').update(updates);
+            }
+
+            if (selectedUserUid && usersCache[selectedUserUid]) {
+                const u = usersCache[selectedUserUid];
+                const pts = pointsResetCache[selectedUserUid]
+                    ? 0
+                    : Number(depositTotals[selectedUserUid] !== undefined ? depositTotals[selectedUserUid] : ((existingLbCache[selectedUserUid] && existingLbCache[selectedUserUid].points) || 0));
+                document.getElementById('user-preview-points').textContent = 'Points: ' + pts;
+                document.getElementById('user-preview-kills').textContent = 'Current Kills: ' + getActiveKillsForUser(selectedUserUid);
+                document.getElementById('user-preview-name').textContent = getUserName(u);
+                document.getElementById('user-preview-email').textContent = 'Email: ' + getUserEmail(u);
+                document.getElementById('user-preview-phone').textContent = 'Phone: ' + getUserPhone(u);
+                document.getElementById('user-preview-dp').src = u.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+            }
+        }
+
+        database.ref('LeaderboardPointsReset').on('value', (snap) => {
+            pointsResetCache = snap.val() || {};
+            if (lbLoaded) rebuildAndRenderLeaderboard(false);
+        });
+
+        database.ref('LeaderboardExcluded').on('value', (snap) => {
+            excludedLbCache = snap.val() || {};
+            if (lbLoaded) rebuildAndRenderLeaderboard(false);
+        });
+
+        database.ref('Leaderboard').on('value', (snap) => {
+            existingLbCache = snap.val() || {};
+            lbLoaded = true;
+            rebuildAndRenderLeaderboard(false);
+        });
+
+        database.ref('users').on('value', (snap) => {
+            usersCache = snap.val() || {};
+            usersLoaded = true;
+            if (document.getElementById('allUsersModal').style.display === 'flex') {
+                renderAllUsersList();
+            }
+            rebuildAndRenderLeaderboard(lbLoaded && depositsLoaded);
+        });
+
+        function handleDepositSnapshot(depKey, d) {
+            if (!d || typeof d !== 'object') return;
+            const uid = extractDepositUid(d);
+            if (!uid || !isDepositSuccess(d.status)) return;
+
+            const sig = getDepositSignature(depKey, d);
+            const wasExcluded = Boolean(excludedLbCache[uid]);
+            const isNewDeposit = depositsBaselineReady && !seenDepositSignatures.has(sig);
+            seenDepositSignatures.add(sig);
+
+            if (isNewDeposit || wasExcluded) {
+                autoPushDepositUserToLeaderboard(uid);
+            }
+        }
+
+        const depositsRef = database.ref('Requests/Deposits');
+        depositsRef.on('value', (snap) => {
+            const val = snap.val() || {};
+            depositsCache = val;
+            depositsLoaded = true;
+
+            Object.entries(val).forEach(([depKey, d]) => {
+                const uid = extractDepositUid(d);
+                if (uid && isDepositSuccess(d && d.status)) {
+                    seenDepositSignatures.add(getDepositSignature(depKey, d));
+                }
+            });
+
+            depositsBaselineReady = true;
+            if (document.getElementById('allUsersModal').style.display === 'flex') {
+                renderAllUsersList();
+            }
+            rebuildAndRenderLeaderboard(lbLoaded && usersLoaded);
+        });
+
+        depositsRef.on('child_added', (snap) => {
+            if (!depositsBaselineReady) return;
+            depositsCache[snap.key] = snap.val();
+            handleDepositSnapshot(snap.key, snap.val());
+            if (document.getElementById('allUsersModal').style.display === 'flex') {
+                renderAllUsersList();
+            }
+            rebuildAndRenderLeaderboard(lbLoaded && usersLoaded);
+        });
+
+        depositsRef.on('child_changed', (snap) => {
+            depositsCache[snap.key] = snap.val();
+            handleDepositSnapshot(snap.key, snap.val());
+            if (document.getElementById('allUsersModal').style.display === 'flex') {
+                renderAllUsersList();
+            }
+            rebuildAndRenderLeaderboard(lbLoaded && usersLoaded);
+        });
+
+        function deletePlayerPoints(key) {
+            showConfirm("Delete Points", "Is player ke points 0 kar dein?", function() {
+                pointsResetCache[key] = true;
+                if (existingLbCache[key]) {
+                    existingLbCache[key].points = 0;
+                }
+
+                Promise.all([
+                    database.ref('LeaderboardPointsReset/' + key).set(true),
+                    database.ref('Leaderboard/' + key + '/points').set(0)
+                ]).then(() => {
+                    rebuildAndRenderLeaderboard(false);
+                    alert("Points reset to 0!");
+                }).catch((err) => {
+                    alert("Points reset error: " + err.message);
+                });
+            });
+        }
+
+        function deletePlayer(key) {
+            showConfirm("Delete Player", "Is player ko leaderboard se permanently remove karein?", function() {
+                excludedLbCache[key] = true;
+                delete existingLbCache[key];
+
+                Promise.all([
+                    database.ref('LeaderboardExcluded/' + key).set(true),
+                    database.ref('Leaderboard/' + key).remove()
+                ]).then(() => {
+                    if (selectedUserUid === key) {
+                        selectedUserUid = null;
+                        document.getElementById('user-preview-box').style.display = 'none';
+                    }
+                    rebuildAndRenderLeaderboard(false);
+                    alert("Player Removed!");
+                }).catch((err) => {
+                    alert("Delete error: " + err.message);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
+

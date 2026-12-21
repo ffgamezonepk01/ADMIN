@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Support Control - FF GameZone PK</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body { background-color: #050a14; font-family: 'Arial', sans-serif; color: white; overflow-x: hidden; }
+        .admin-header {
+            background-color: #0d141f; padding: 15px; display: flex;
+            justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #FFD700; position: sticky; top: 0; z-index: 100;
+        }
+        .admin-header h2 { color: #FFD700; font-size: 20px; }
+        .header-icons { display: flex; gap: 20px; color: #8696a0; font-size: 18px; }
+
+        .select-bar {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 58px;
+            background: #005c4b; z-index: 200; padding: 0 16px;
+            align-items: center; justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+        .select-bar.active { display: flex; }
+        .select-left { display: flex; align-items: center; gap: 14px; font-weight: bold; font-size: 16px; }
+        .select-actions { display: flex; gap: 18px; align-items: center; }
+        .select-btn { background: none; border: none; color: #fff; font-size: 18px; cursor: pointer; }
+
+        .control-panel {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #0a101b;
+            border-bottom: 1px solid #1a242f;
+        }
+
+        .control-row {
+            background: #0d141f;
+            border: 1px solid #223044;
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: bold;
+            color: #FFD700;
+        }
+
+        .control-inputs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-inputs input {
+            flex: 1;
+            background: #050a14;
+            border: 1px solid #223044;
+            color: #fff;
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .save-btn {
+            background: #FFD700;
+            color: #050a14;
+            border: none;
+            border-radius: 8px;
+            padding: 0 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .toggle-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 5px 14px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .toggle-on { background: #25d366; color: #050a14; }
+        .toggle-off { background: #f43f5e; color: #fff; }
+
+        .chat-list { display: flex; flex-direction: column; }
+        .chat-item {
+            display: flex; align-items: center; padding: 12px 15px;
+            border-bottom: 1px solid #1a242f; cursor: pointer; transition: background 0.2s;
+            user-select: none; -webkit-user-select: none;
+        }
+        .chat-item.selected { background-color: rgba(37, 211, 102, 0.16); }
+        .chat-item:active { background-color: #1e2a33; }
+        .user-avatar { position: relative; margin-right: 15px; flex-shrink: 0; }
+        .user-avatar img {
+            width: 55px; height: 55px; border-radius: 50%;
+            object-fit: cover; border: 2px solid #FFD700; display: block;
+        }
+        .tick-badge {
+            display: none; position: absolute; bottom: -2px; right: -2px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #25d366; color: #050a14; border: 2px solid #050a14;
+            align-items: center; justify-content: center; font-size: 11px;
+        }
+        .chat-item.selected .tick-badge { display: flex; }
+        .chat-details { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .chat-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+        .user-name { font-size: 16px; font-weight: bold; color: #ffffff; }
+        .user-id-sub { font-size: 11px; color: #FFD700; display: block; margin-top: 1px; word-break: break-all; }
+        .user-phone-sub { font-size: 11px; color: #38bdf8; display: block; margin-top: 1px; }
+        .chat-time { font-size: 11px; color: #8696a0; white-space: nowrap; margin-left: 10px; }
+        .chat-bottom-row { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; }
+        .last-msg {
+            font-size: 13px; color: #8696a0; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+        }
+        .unread-badge {
+            background-color: #25d366; color: #000; font-size: 11px;
+            font-weight: bold; min-width: 20px; height: 20px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        }
+        .fab {
+            position: fixed; bottom: 25px; right: 20px;
+            background-color: #FFD700; width: 55px; height: 55px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6); color: black; font-size: 20px;
+        }
+        #loader { text-align: center; padding: 20px; color: #8696a0; }
+    </style>
+</head>
+<body>
+
+    <div class="select-bar" id="selectBar">
+        <div class="select-left">
+            <button class="select-btn" onclick="clearSelection()"><i class="fas fa-arrow-left"></i></button>
+            <span id="selectedCount">0</span>
+        </div>
+        <div class="select-actions">
+            <button class="select-btn" onclick="deleteSelectedUsers()" title="Delete"><i class="fas fa-trash"></i></button>
+        </div>
+    </div>
+
+    <div class="admin-header">
+        <h2>Chat Admin</h2>
+        <div class="header-icons">
+            <i class="fas fa-search"></i>
+            <i class="fas fa-ellipsis-v"></i>
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <div class="control-row">
+            <div class="control-top">
+                <span><i class="fab fa-whatsapp"></i> LINK ADD WHATSAPP</span>
+                <button id="waToggleBtn" class="toggle-btn toggle-on" onclick="toggleChannel('whatsapp')">ON</button>
+            </div>
+            <div class="control-inputs">
+                <input type="text" id="waLinkInput" placeholder="https://wa.me/923xxxxxxxxx ya number">
+                <button class="save-btn" onclick="saveChannelLink('whatsapp')">Save</button>
+            </div>
+        </div>
+
+        <div class="control-row">
+            <div class="control-top">
+                <span><i class="fab fa-telegram-plane"></i> TELEGRAM LINK ADD</span>
+                <button id="tgToggleBtn" class="toggle-btn toggle-on" onclick="toggleChannel('telegram')">ON</button>
+            </div>
+            <div class="control-inputs">
+                <input type="text" id="tgLinkInput" placeholder="https://t.me/your_username">
+                <button class="save-btn" onclick="saveChannelLink('telegram')">Save</button>
+            </div>
+        </div>
+
+        <div class="control-row" style="flex-direction:row; justify-content:space-between; align-items:center;" onclick="document.getElementById('adminChatList').scrollIntoView({behavior:'smooth'})">
+            <span style="font-size:13px; font-weight:bold; color:#FFD700;"><i class="fas fa-headset"></i> Chat Admin</span>
+            <span style="font-size:11px; color:#25d366;">Active</span>
+        </div>
+    </div>
+
+    <div id="loader">Loading users...</div>
+    <div class="chat-list" id="adminChatList"></div>
+
+    <div class="fab">
+        <i class="fas fa-comment-medical"></i>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, onValue, update, remove } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyANjbQLKEpV0Mj5e5PJzCPZvFo8a5vzy_k",
+            authDomain: "ff-tournamint-323ac.firebaseapp.com",
+            databaseURL: "https://ff-tournamint-323ac-default-rtdb.firebaseio.com",
+            projectId: "ff-tournamint-323ac",
+            storageBucket: "ff-tournamint-323ac.firebasestorage.app",
+            messagingSenderId: "157085748163",
+            appId: "1:157085748163:web:848536d10ae58d32398b76"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let supportState = {
+            whatsappLink: "",
+            whatsappEnabled: true,
+            telegramLink: "",
+            telegramEnabled: true
+        };
+
+        const supportRef = ref(db, 'settings/support');
+        onValue(supportRef, (snap) => {
+            if (snap.exists()) {
+                supportState = { ...supportState, ...snap.val() };
+            }
+            const waInput = document.getElementById('waLinkInput');
+            const tgInput = document.getElementById('tgLinkInput');
+            if (document.activeElement !== waInput) waInput.value = supportState.whatsappLink || "";
+            if (document.activeElement !== tgInput) tgInput.value = supportState.telegramLink || "";
+
+            const waBtn = document.getElementById('waToggleBtn');
+            const tgBtn = document.getElementById('tgToggleBtn');
+            const waOn = supportState.whatsappEnabled !== false;
+            const tgOn = supportState.telegramEnabled !== false;
+
+            waBtn.textContent = waOn ? "ON" : "OFF";
+            waBtn.className = "toggle-btn " + (waOn ? "toggle-on" : "toggle-off");
+            tgBtn.textContent = tgOn ? "ON" : "OFF";
+            tgBtn.className = "toggle-btn " + (tgOn ? "toggle-on" : "toggle-off");
+        });
+
+        window.saveChannelLink = async function(channel) {
+            if (channel === 'whatsapp') {
+                const link = document.getElementById('waLinkInput').value.trim();
+                await update(supportRef, { whatsappLink: link });
+                alert("WhatsApp link saved!");
+            } else {
+                const link = document.getElementById('tgLinkInput').value.trim();
+                await update(supportRef, { telegramLink: link });
+                alert("Telegram link saved!");
+            }
+        };
+
+        window.toggleChannel = async function(channel) {
+            if (channel === 'whatsapp') {
+                const nextVal = supportState.whatsappEnabled === false;
+                await update(supportRef, { whatsappEnabled: nextVal });
+            } else {
+                const nextVal = supportState.telegramEnabled === false;
+                await update(supportRef, { telegramEnabled: nextVal });
+            }
+        };
+
+        const sanitizeEmailKey = (val) => (val || "").toString().trim().toLowerCase().replace(/[.#$\[\]@]/g, "_");
+
+        let latestUsers = {};
+        let latestProfiles = {};
+        let latestChatsMeta = {};
+        const selectedMap = new Map();
+
+        function updateSelectBar() {
+            const bar = document.getElementById('selectBar');
+            const countEl = document.getElementById('selectedCount');
+            countEl.textContent = String(selectedMap.size);
+            bar.classList.toggle('active', selectedMap.size > 0);
+        }
+
+        window.clearSelection = function() {
+            selectedMap.clear();
+            document.querySelectorAll('.chat-item.selected').forEach(el => el.classList.remove('selected'));
+            updateSelectBar();
+        };
+
+        function toggleItemSelection(el, nodeKey, chatKey) {
+            if (selectedMap.has(nodeKey)) {
+                selectedMap.delete(nodeKey);
+                el.classList.remove('selected');
+            } else {
+                selectedMap.set(nodeKey, chatKey);
+                el.classList.add('selected');
+            }
+            updateSelectBar();
+        }
+
+        window.deleteSelectedUsers = async function() {
+            if (selectedMap.size === 0) return;
+            if (!confirm(`Delete ${selectedMap.size} selected user(s)?`)) return;
+
+            const tasks = [];
+            selectedMap.forEach((chatKey, nodeKey) => {
+                tasks.push(remove(ref(db, 'users/' + nodeKey)));
+                if (chatKey) tasks.push(remove(ref(db, 'chats/' + chatKey)));
+            });
+            await Promise.all(tasks);
+            clearSelection();
+        };
+
+        function getLastMessagePreview(msg) {
+            if (!msg) return "No messages yet";
+            if (msg.type === 'image') return '📷 Photo';
+            if (msg.type === 'video') return '🎥 Video';
+            if (msg.type === 'audio') return '🎤 Audio';
+            return msg.content || "No messages yet";
+        }
+
+        function renderChatList() {
+            const chatListContainer = document.getElementById('adminChatList');
+            const loader = document.getElementById('loader');
+            loader.style.display = 'none';
+
+            const userKeys = Object.keys(latestUsers || {});
+            if (userKeys.length === 0) {
+                chatListContainer.innerHTML = `<div style="text-align:center; margin-top:50px; color:#8696a0;"><p>No users found.</p></div>`;
+                return;
+            }
+
+            const userArray = userKeys.map(key => {
+                const u = latestUsers[key] || {};
+                const authUid = u.uid || key;
+                const uByUid = latestUsers[authUid] || {};
+                const pByKey = latestProfiles[key] || {};
+                const pByUid = latestProfiles[authUid] || {};
+
+                const emailInfo =
+                    u.email || u.userEmail || uByUid.email || uByUid.userEmail || pByKey.email || pByUid.email || "";
+                const chatKey = emailInfo ? sanitizeEmailKey(emailInfo) : (u.uid || key);
+                const meta = latestChatsMeta[chatKey] || latestChatsMeta[key] || latestChatsMeta[authUid] || {};
+
+                const displayName =
+                    u.name || u.fullName || u.userName || u.displayName || u.username ||
+                    uByUid.name || uByUid.fullName || uByUid.displayName ||
+                    pByKey.name || pByUid.name || "Unknown Gamer";
+
+                const phoneInfo =
+                    u.phone || u.phoneNumber || u.mobile || u.contact ||
+                    uByUid.phone || uByUid.phoneNumber || uByUid.mobile ||
+                    pByKey.phone || pByUid.phone || "No Phone";
+
+                const profileImg =
+                    u.profilePic || u.avatar || u.photo || u.photoURL || u.profile_pic ||
+                    uByUid.profilePic || uByUid.photo || uByUid.photoURL ||
+                    pByKey.profilePic || pByUid.profilePic || 'https://i.ibb.co/S4k4TFTG/1777131751749.png';
+
+                const lastTimestamp = Math.max(
+                    Number(u.lastTimestamp || 0),
+                    Number(meta.lastTimestamp || 0)
+                );
+                const lastMessage = meta.lastMessage || u.lastMessage || "No messages yet";
+                const unreadCount = Number(u.unreadCount || 0);
+
+                return {
+                    nodeKey: key,
+                    chatKey,
+                    displayName,
+                    emailInfo: emailInfo || chatKey,
+                    phoneInfo,
+                    profileImg,
+                    lastTimestamp,
+                    lastMessage,
+                    unreadCount
+                };
+            }).sort((a, b) => (b.lastTimestamp || 0) - (a.lastTimestamp || 0));
+
+            chatListContainer.innerHTML = "";
+
+            userArray.forEach(item => {
+                let timeShow = "";
+                if (item.lastTimestamp) {
+                    const date = new Date(item.lastTimestamp);
+                    timeShow = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                }
+
+                const row = document.createElement('div');
+                row.className = 'chat-item' + (selectedMap.has(item.nodeKey) ? ' selected' : '');
+                row.innerHTML = `
+                    <div class="user-avatar">
+                        <img src="${item.profileImg}" alt="Profile">
+                        <span class="tick-badge"><i class="fas fa-check"></i></span>
+                    </div>
+                    <div class="chat-details">
+                        <div class="chat-top-row">
+                            <div style="max-width: 75%;">
+                                <span class="user-name">${item.displayName}</span>
+                                <span class="user-id-sub">${item.emailInfo}</span>
+                                <span class="user-phone-sub">${item.phoneInfo}</span>
+                            </div>
+                            <span class="chat-time">${timeShow}</span>
+                        </div>
+                        <div class="chat-bottom-row">
+                            <span class="last-msg">${item.lastMessage}</span>
+                            ${item.unreadCount > 0 ? `<span class="unread-badge">${item.unreadCount}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+
+                let pressTimer = null;
+                let longPressed = false;
+
+                const startPress = () => {
+                    longPressed = false;
+                    pressTimer = setTimeout(() => {
+                        longPressed = true;
+                        toggleItemSelection(row, item.nodeKey, item.chatKey);
+                        if (navigator.vibrate) navigator.vibrate(40);
+                    }, 550);
+                };
+
+                const cancelPress = () => clearTimeout(pressTimer);
+
+                row.addEventListener('mousedown', startPress);
+                row.addEventListener('touchstart', startPress, { passive: true });
+                row.addEventListener('mouseup', cancelPress);
+                row.addEventListener('mouseleave', cancelPress);
+                row.addEventListener('touchend', cancelPress);
+                row.addEventListener('touchcancel', cancelPress);
+
+                row.addEventListener('click', () => {
+                    if (longPressed) {
+                        longPressed = false;
+                        return;
+                    }
+                    if (selectedMap.size > 0) {
+                        toggleItemSelection(row, item.nodeKey, item.chatKey);
+                        return;
+                    }
+                    openUserChat(item.nodeKey, item.chatKey, item.displayName, item.emailInfo, item.phoneInfo);
+                });
+
+                chatListContainer.appendChild(row);
+            });
+        }
+
+        function refreshChatList() {
+            onValue(ref(db, 'users'), (snap) => {
+                latestUsers = snap.exists() ? snap.val() : {};
+                renderChatList();
+            });
+            onValue(ref(db, 'profiles'), (snap) => {
+                latestProfiles = snap.exists() ? snap.val() : {};
+                renderChatList();
+            });
+            onValue(ref(db, 'chats'), (snap) => {
+                const meta = {};
+                if (snap.exists()) {
+                    const chatsData = snap.val();
+                    Object.keys(chatsData).forEach(chatKey => {
+                        const msgs = chatsData[chatKey] || {};
+                        const list = Object.values(msgs);
+                        if (list.length) {
+                            list.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                            const last = list[list.length - 1];
+                            meta[chatKey] = {
+                                lastMessage: getLastMessagePreview(last),
+                                lastTimestamp: typeof last.timestamp === 'number' ? last.timestamp : Date.now()
+                            };
+                        }
+                    });
+                }
+                latestChatsMeta = meta;
+                renderChatList();
+            });
+        }
+
+        async function openUserChat(nodeKey, chatKey, userName, email, phone) {
+            await update(ref(db, 'users/' + nodeKey), { unreadCount: 0 });
+            window.location.href = `support.html?uid=${encodeURIComponent(chatKey)}&nodeKey=${encodeURIComponent(nodeKey)}&name=${encodeURIComponent(userName)}&email=${encodeURIComponent(email)}&phone=${encodeURIComponent(phone)}&mode=admin`;
+        }
+
+        refreshChatList();
+    </script>
+</body>
+</html>
