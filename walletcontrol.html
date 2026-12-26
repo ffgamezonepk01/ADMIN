@@ -93,11 +93,21 @@
 
         /* Manual Add Balance Styles */
         .manual-card { background: #1A1A3C; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #FF4C60; }
-        .manual-card h3 { margin-bottom: 6px; }
+        .manual-header-row {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; margin-bottom: 6px;
+        }
+        .manual-card h3 { margin-bottom: 0; }
+        .history-btn {
+            background: #25254d; color: #f5a623; border: 1px solid rgba(245, 166, 35, 0.45);
+            padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        }
+
         .manual-card input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; background: #0F0C29; color: white; text-align: center; display: block; margin-left: auto; margin-right: auto; }
-        .manual-card button { color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 8px; }
-        .search-btn { background: #4ed1ff !important; color: #0F0C29 !important; width: 90% !important; margin-left: auto !important; margin-right: auto !important; display: block !important; }
-        .approve-btn { background: #2ecc71; }
+        .manual-card button.full-action { color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 8px; }
+        .search-btn { background: #4ed1ff !important; color: #0F0C29 !important; width: 90% !important; margin-left: auto !important; margin-right: auto !important; display: block !important; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+        .approve-btn { background: #2ecc71; color: #07190f !important; }
 
         .user-preview-box {
             display: none;
@@ -110,31 +120,105 @@
             text-align: center;
         }
         .user-preview-dp {
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 2px solid #facc15;
-            display: block;
-            margin: 0 auto 8px;
+            width: 60px; height: 60px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #facc15; display: block; margin: 0 auto 8px;
         }
-        .user-preview-name {
-            font-weight: bold;
+        .user-preview-name { font-weight: bold; font-size: 15px; color: #4ed1ff; margin-bottom: 4px; }
+        .user-preview-meta { font-size: 12px; color: #ccc; margin: 2px 0; }
+        .user-preview-wallet { font-size: 13px; font-weight: bold; color: #2ecc71; margin-top: 4px; }
+
+        /* Full History Page (Overlay) */
+        .history-page {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0f111a;
+            z-index: 200;
+            overflow-y: auto;
+            padding-bottom: 40px;
+        }
+        .history-page.open { display: block; }
+        .history-page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #1a1a2e, #131324);
+            border-bottom: 1.5px solid rgba(46, 204, 113, 0.35);
+            position: sticky; top: 0; z-index: 10;
+        }
+        .history-page-title {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 17px; font-weight: 900; text-transform: uppercase;
+        }
+        .history-page-title i { color: #2ecc71; }
+        .back-btn {
+            background: #25254d; color: #fff; border: 1px solid #3c3c6b;
+            padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .history-page-body { padding: 14px 16px; max-width: 650px; margin: 0 auto; }
+
+        /* Stacked Profile-Style History Card */
+        .history-item {
+            background: #171926;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .history-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+        .history-dp {
+            width: 64px; height: 64px; border-radius: 50%; object-fit: cover;
+            border: 2px solid #4ed1ff; flex-shrink: 0; background: #0d0f17;
+        }
+        .history-info {
+            min-width: 0;
+            flex: 1;
+            line-height: 1.45;
+        }
+        .history-name {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 2px;
+            word-break: break-word;
+        }
+        .history-phone {
             font-size: 15px;
-            color: #4ed1ff;
-            margin-bottom: 4px;
+            color: #54a9ff;
+            word-break: break-word;
         }
-        .user-preview-meta {
-            font-size: 12px;
-            color: #ccc;
-            margin: 2px 0;
+        .history-email {
+            font-size: 15px;
+            color: #c2c6d4;
+            word-break: break-word;
         }
-        .user-preview-wallet {
-            font-size: 13px;
-            font-weight: bold;
+        .history-added {
+            font-size: 16px;
+            font-weight: 700;
             color: #2ecc71;
+            margin-top: 3px;
+        }
+        .history-time {
+            font-size: 12px;
+            color: #8c92a8;
             margin-top: 4px;
         }
+        .history-msg {
+            margin-top: 12px;
+            padding: 10px 12px;
+            background: #0f111c;
+            border-left: 3px solid #f5a623;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #e4e7f2;
+            word-break: break-word;
+        }
+        .history-msg b { color: #f5a623; }
+        .history-empty { text-align: center; color: #999; font-size: 13px; padding: 30px 10px; }
     </style>
 </head>
 <body>
@@ -196,10 +280,15 @@
         <h2 style="text-align: center; margin: 26px 0 12px;">Wallet Control</h2>
 
         <div class="manual-card">
-            <h3>Manual Add Balance</h3>
+            <div class="manual-header-row">
+                <h3>Manual Add Balance</h3>
+                <button type="button" class="history-btn" id="open-history-btn" onclick="openHistoryPage()">
+                    <i class="fas fa-history"></i> History
+                </button>
+            </div>
             <p style="font-size: 12px; color: #aaa; text-align: center;">Email ya Phone Number likhein dhoondne ke liye</p>
             <input type="text" id="user-search-input" placeholder="Enter Email OR Phone Number">
-            <button class="search-btn" onclick="searchMatchedUser()">SEARCH</button>
+            <button type="button" class="search-btn" onclick="searchMatchedUser()">SEARCH</button>
 
             <div id="user-preview-box" class="user-preview-box">
                 <img id="user-preview-dp" src="https://via.placeholder.com/50" alt="DP" class="user-preview-dp">
@@ -211,8 +300,26 @@
 
             <input type="number" id="wallet-amount" placeholder="Amount to Add">
             <input type="text" id="custom-message" placeholder="Custom Message (Optional)">
-            
-            <button class="approve-btn" id="add-balance-btn" onclick="manualAddWallet()">ADD BALANCE NOW</button>
+
+            <button type="button" class="full-action approve-btn" id="add-balance-btn" onclick="manualAddWallet()">ADD BALANCE NOW</button>
+        </div>
+    </div>
+
+    <!-- Separate Full History Page -->
+    <div id="manual-history-page" class="history-page">
+        <div class="history-page-header">
+            <div class="history-page-title">
+                <i class="fas fa-history"></i>
+                <span>Manual Wallet History</span>
+            </div>
+            <button type="button" class="back-btn" onclick="closeHistoryPage()">
+                <i class="fas fa-arrow-left"></i> Back
+            </button>
+        </div>
+        <div class="history-page-body">
+            <div id="manual-history-list">
+                <div class="history-empty">Loading history...</div>
+            </div>
         </div>
     </div>
 
@@ -317,6 +424,66 @@
             }
         });
 
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, (m) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function openHistoryPage() {
+            document.getElementById('manual-history-page').classList.add('open');
+            window.history.pushState({ walletHistory: true }, '');
+        }
+
+        function closeHistoryPage() {
+            document.getElementById('manual-history-page').classList.remove('open');
+        }
+
+        window.addEventListener('popstate', () => {
+            const page = document.getElementById('manual-history-page');
+            if (page && page.classList.contains('open')) {
+                page.classList.remove('open');
+            }
+        });
+
+        function renderHistoryList(items) {
+            const container = document.getElementById('manual-history-list');
+            if (!items.length) {
+                container.innerHTML = '<div class="history-empty">Abhi tak koi manual balance history nahi hai.</div>';
+                return;
+            }
+            container.innerHTML = items.map((entry) => {
+                const dp = escapeHtml(entry.profilePic || 'https://via.placeholder.com/64');
+                const name = escapeHtml(entry.name || 'No Name');
+                const email = escapeHtml(entry.email || 'N/A');
+                const phone = escapeHtml(entry.phone || 'No Number');
+                const amount = Number(entry.amount) || 0;
+                const message = (entry.message || '').trim();
+                const timeStr = entry.time ? new Date(entry.time).toLocaleString() : '';
+                return `
+                    <div class="history-item">
+                        <div class="history-row">
+                            <img src="${dp}" alt="DP" class="history-dp">
+                            <div class="history-info">
+                                <div class="history-name">${name}</div>
+                                <div class="history-phone">Phone: ${phone}</div>
+                                <div class="history-email">Email: ${email}</div>
+                                <div class="history-added">You added RS. ${amount}</div>
+                                ${timeStr ? `<div class="history-time">${escapeHtml(timeStr)}</div>` : ''}
+                            </div>
+                        </div>
+                        ${message ? `<div class="history-msg"><b>Message:</b> ${escapeHtml(message)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        database.ref('manualWalletHistory').limitToLast(50).on('value', (snap) => {
+            const raw = snap.val() || {};
+            const list = Object.values(raw).sort((a, b) => (b.time || 0) - (a.time || 0));
+            renderHistoryList(list);
+        });
+
         function findUserByQuery(query) {
             const q = (query || "").trim().toLowerCase();
             if (!q) return null;
@@ -414,7 +581,7 @@
 
             database.ref('users').orderByChild('email').equalTo(searchQuery).once('value', (snapshot) => {
                 if (snapshot.exists()) {
-                    let uid = Object.keys(snapshot.val())[0]; 
+                    let uid = Object.keys(snapshot.val())[0];
                     addBalance(uid, amount, customMsg);
                 } else {
                     database.ref('users').orderByChild('phone').equalTo(searchQuery).once('value', (phoneSnap) => {
@@ -426,6 +593,21 @@
                         }
                     });
                 }
+            });
+        }
+
+        function saveManualHistory(uid, amount, customMsg) {
+            const u = allUsersCache[uid] || {};
+            const historyRef = database.ref('manualWalletHistory').push();
+            return historyRef.set({
+                uid: uid,
+                name: u.name || u.displayName || 'No Name',
+                email: u.email || 'N/A',
+                phone: u.phone || 'N/A',
+                profilePic: u.profilePic || 'https://via.placeholder.com/64',
+                amount: amount,
+                message: customMsg || '',
+                time: Date.now()
             });
         }
 
@@ -448,19 +630,20 @@
                     walletRef.once('value').then(snap => {
                         const nextVal = (Number(snap.val()) || 0) + amount;
                         return walletRef.set(nextVal);
-                    }).then(() => finishAddBalance(uid, finalMessage, btn))
+                    }).then(() => finishAddBalance(uid, amount, finalMessage, customMsg, btn))
                       .catch(err => {
                           if (btn) { btn.disabled = false; btn.innerText = "ADD BALANCE NOW"; }
                           alert("Error: " + err.message);
                       });
                     return;
                 }
-                finishAddBalance(uid, finalMessage, btn);
+                finishAddBalance(uid, amount, finalMessage, customMsg, btn);
             });
         }
 
-        function finishAddBalance(uid, finalMessage, btn) {
+        function finishAddBalance(uid, amount, finalMessage, customMsg, btn) {
             sendNotification(uid, "Wallet Updated", finalMessage);
+            saveManualHistory(uid, amount, customMsg).catch((e) => console.error("History save error:", e));
             alert("Balance Successfully Added!");
             document.getElementById('wallet-amount').value = "";
             document.getElementById('user-search-input').value = "";

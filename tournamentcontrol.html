@@ -91,9 +91,12 @@
 
         /* --- PLAYER SCROLL UI --- */
         .match-group-wrapper { margin-bottom: 25px; border-left: 3px solid var(--blue-label); padding-left: 10px; }
+        .match-group-wrapper.is-deleted-match { border-left-color: var(--accent); }
         .match-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+        .match-header-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .match-header-actions { display: flex; align-items: center; gap: 8px; }
         .match-id-header { background: var(--blue-label); color: white; padding: 5px 12px; border-radius: 5px; font-size: 12px; font-weight: bold; }
+        .match-deleted-badge { background: var(--accent); color: #000; padding: 5px 10px; border-radius: 5px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
         .btn-room-toggle { background: var(--accent); color: #000; border: none; padding: 5px 12px; border-radius: 5px; font-size: 10px; font-weight: 800; cursor: pointer; text-transform: uppercase; }
         .btn-delete-all { background: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 5px; font-size: 10px; font-weight: bold; cursor: pointer; text-transform: uppercase; }
 
@@ -123,6 +126,7 @@
         .app-user-text { flex: 1; overflow: hidden; }
         .app-user-name { font-size: 13px; font-weight: 800; color: var(--accent); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .app-user-email { font-size: 10px; color: #bbb; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .app-user-phone { font-size: 10px; color: #2ecc71; margin: 2px 0 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
         .room-box { background: #111; padding: 12px; border-radius: 10px; border: 1px solid #222; margin-top: 10px; }
         .room-row { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -132,7 +136,8 @@
         .done-section { display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(46, 204, 113, 0.1); border: 1px dashed var(--success); padding: 15px; border-radius: 10px; margin-top: 10px; }
         .done-tick { color: var(--success); font-size: 30px; margin-bottom: 5px; }
         .done-time { font-size: 11px; color: #2ecc71; font-weight: bold; text-transform: uppercase; }
-        .btn-delete-player { background: var(--danger); color: white; border: none; width: 100%; padding: 10px; border-radius: 8px; cursor: pointer; margin-top: 10px; font-weight: bold; font-size: 12px; }
+        .btn-delete-player { background: var(--danger); color: white; border: none; width: 100%; padding: 10px; border-radius: 8px; cursor: pointer; margin-top: 10px; font-weight: bold; font-size: 12px; text-transform: uppercase; }
+        .btn-remove-refund { background: #333; color: #fff; border: none; width: 100%; padding: 10px; border-radius: 8px; cursor: pointer; margin-top: 10px; font-weight: bold; font-size: 12px; text-transform: uppercase; }
 
         /* CUSTOM CONFIRM MODAL STYLING */
         #customModal {
@@ -194,7 +199,9 @@
             padding: 22px;
             border-radius: 14px;
             width: 90%;
-            max-width: 480px;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
             border: 1px solid var(--blue-label);
             box-shadow: 0 0 25px rgba(52, 152, 219, 0.35);
         }
@@ -386,6 +393,13 @@
                     <input type="time" id="editTime">
                 </div>
             </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <label style="margin-bottom: 0; color: var(--accent);">Prize Distribution (Winning Boxes)</label>
+                <button type="button" class="btn-add-box" style="width: auto; margin-bottom: 0; padding: 6px 10px;" onclick="addEditPrizeBox('bi-trophy-fill', '', '')"><i class="bi bi-plus-lg"></i> Add Box</button>
+            </div>
+            <div class="prize-row" id="edit_prize_container"></div>
+
             <div class="modal-buttons">
                 <button class="modal-btn btn-cancel" onclick="closeEditMatchModal()">Cancel</button>
                 <button class="modal-btn edit-btn-save" onclick="saveEditedMatch()">Save Changes</button>
@@ -419,7 +433,6 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
-        // Custom Confirmation Modal Functions
         function showConfirm(title, text, callback) {
             document.getElementById("modalTitle").innerText = title;
             document.getElementById("modalText").innerText = text;
@@ -437,8 +450,92 @@
         }
 
         let tournamentsCache = {};
+        let deletedMatchesCache = {};
+        let registrationsCache = {};
+        let usersCache = {};
+        let liveMatchIds = new Set();
+        let deletedMatchIds = new Set();
+        let latestRegistrationsSnap = null;
+        let allRegistrationsList = [];
+        let latestTournamentsSnap = null;
         const selectedPlayersByGroup = {};
         const openBulkPanels = {};
+
+        function normalizeMatchId(val) {
+            return String(val ?? '').trim();
+        }
+
+        function getMatchInstanceKey(obj) {
+            if (!obj) return '';
+            return String(obj.matchInstanceId || obj.tournamentId || obj.id || '').trim();
+        }
+
+        function getJoinedCountForTournament(tourneyKey, t) {
+            const instKey = getMatchInstanceKey(t) || String(tourneyKey || '').trim();
+            const matchNum = normalizeMatchId(t?.tourneyNum);
+            const tourneyTs = Number(t?.timestamp) || 0;
+
+            let instCount = 0;
+            let legacyNumCount = 0;
+
+            for (const reg of allRegistrationsList) {
+                const regInst = getMatchInstanceKey(reg);
+                if (regInst && instKey && regInst === instKey) {
+                    instCount++;
+                } else if (!regInst && matchNum && normalizeMatchId(reg.tourneyNum) === matchNum) {
+                    const regTs = Number(reg.timestamp) || 0;
+                    if (!tourneyTs || !regTs || regTs >= tourneyTs - 5000) {
+                        legacyNumCount++;
+                    }
+                }
+            }
+            return instCount > 0 ? instCount : legacyNumCount;
+        }
+
+        function getNextAvailableMatchId(startVal) {
+            const used = new Set(liveMatchIds);
+            Object.values(tournamentsCache).forEach(t => {
+                const n = normalizeMatchId(t?.tourneyNum);
+                if (n) used.add(n);
+            });
+
+            let candidate = parseInt(normalizeMatchId(startVal), 10);
+            if (!Number.isFinite(candidate) || candidate < 1) {
+                candidate = 1;
+            }
+            while (used.has(String(candidate))) {
+                candidate++;
+            }
+            return String(candidate);
+        }
+
+        function hasRoomSent(p) {
+            if (!p) return false;
+            const roomId = String(p.roomID ?? '').trim();
+            const roomPass = String(p.roomPass ?? '').trim();
+            return Boolean(roomId !== '' || (p.sentAt && roomPass !== ''));
+        }
+
+        function getPlayerEntryFee(p) {
+            const directFee = parseFloat(p?.entryFee ?? p?.fee ?? p?.amount ?? 0);
+            if (!Number.isNaN(directFee) && directFee > 0) return directFee;
+
+            const instKey = getMatchInstanceKey(p);
+            if (instKey) {
+                const matchedByInst = Object.values(tournamentsCache).find(t => getMatchInstanceKey(t) === instKey);
+                const instFee = parseFloat(matchedByInst?.entryFee ?? 0);
+                if (!Number.isNaN(instFee) && instFee > 0) return instFee;
+            }
+
+            const mId = normalizeMatchId(p?.tourneyNum);
+            const matchedTourney = Object.values(tournamentsCache).find(t => normalizeMatchId(t?.tourneyNum) === mId);
+            const tourneyFee = parseFloat(matchedTourney?.entryFee ?? 0);
+            if (!Number.isNaN(tourneyFee) && tourneyFee > 0) return tourneyFee;
+
+            const deletedMeta = deletedMatchesCache[mId] || deletedMatchesCache[encodeURIComponent(mId)];
+            const deletedFee = parseFloat(deletedMeta?.entryFee ?? 0);
+            return Number.isNaN(deletedFee) ? 0 : deletedFee;
+        }
 
         function toggleBulkRoomPanel(groupId) {
             const panel = document.getElementById('bulkPanel_' + groupId);
@@ -496,6 +593,43 @@
             });
         }
 
+        function buildPrizeBoxElement(selectedIcon = 'bi-trophy-fill', tagValue = '', prizeValue = '') {
+            const boxId = 'box_' + Date.now() + Math.random().toString(36).substring(2, 5);
+            const boxDiv = document.createElement('div');
+            boxDiv.className = 'prize-box-dynamic';
+            boxDiv.id = boxId;
+            boxDiv.innerHTML = `
+                <button type="button" class="btn-remove-box" onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button>
+                <select class="icon-select" onchange="updateBoxIcon(this)">
+                    <option value="bi-trophy-fill" ${selectedIcon === 'bi-trophy-fill' ? 'selected' : ''}>🏆 Trophy</option>
+                    <option value="bi-award-fill" ${selectedIcon === 'bi-award-fill' ? 'selected' : ''}>🥇 Award</option>
+                    <option value="bi-fire" ${selectedIcon === 'bi-fire' ? 'selected' : ''}>🔥 Kill/Fire</option>
+                    <option value="bi-star-fill" ${selectedIcon === 'bi-star-fill' ? 'selected' : ''}>⭐ Star</option>
+                    <option value="bi-shield-fill-check" ${selectedIcon === 'bi-shield-fill-check' ? 'selected' : ''}>🛡️ Shield</option>
+                </select>
+                <input type="text" class="tag-input" placeholder="Label" value="${tagValue}">
+                <input type="text" class="val-input" placeholder="Prize" value="${prizeValue}">
+            `;
+            return boxDiv;
+        }
+
+        function addEditPrizeBox(selectedIcon = 'bi-trophy-fill', tagValue = '', prizeValue = '') {
+            const container = document.getElementById('edit_prize_container');
+            container.appendChild(buildPrizeBoxElement(selectedIcon, tagValue, prizeValue));
+        }
+
+        function serializePrizeBoxes(container) {
+            const boxElements = container.getElementsByClassName('prize-box-dynamic');
+            const prizeDistribution = {};
+            for (let i = 0; i < boxElements.length; i++) {
+                const iconVal = boxElements[i].querySelector('.icon-select').value;
+                const tag = boxElements[i].querySelector('.tag-input').value.trim() || `Prize ${i+1}`;
+                const val = boxElements[i].querySelector('.val-input').value.trim() || "0";
+                prizeDistribution[`prize_${i+1}`] = { icon: iconVal, label: tag, amount: val };
+            }
+            return prizeDistribution;
+        }
+
         function openEditMatchModal(key) {
             const t = tournamentsCache[key];
             if (!t) return;
@@ -511,6 +645,16 @@
             document.getElementById('editVersion').value = t.version ?? '';
             document.getElementById('editDate').value = t.mDate ?? '';
             document.getElementById('editTime').value = t.mTime ?? '';
+
+            const prizeContainer = document.getElementById('edit_prize_container');
+            prizeContainer.innerHTML = '';
+            if (t.prizeDistribution && typeof t.prizeDistribution === 'object') {
+                Object.keys(t.prizeDistribution).forEach((pKey) => {
+                    const pObj = t.prizeDistribution[pKey] || {};
+                    addEditPrizeBox(pObj.icon || 'bi-trophy-fill', pObj.label || '', pObj.amount || '');
+                });
+            }
+
             document.getElementById('editMatchModal').style.display = 'flex';
         }
 
@@ -534,6 +678,7 @@
             const newVersion = document.getElementById('editVersion').value;
             const newDate = document.getElementById('editDate').value;
             const newTime = document.getElementById('editTime').value;
+            const newPrizeDist = serializePrizeBoxes(document.getElementById('edit_prize_container'));
 
             const updates = {};
             if (newTourneyNum !== (t.tourneyNum ?? '')) updates.tourneyNum = newTourneyNum;
@@ -548,57 +693,45 @@
             if (newDate !== (t.mDate ?? '')) updates.mDate = newDate;
             if (newTime !== (t.mTime ?? '')) updates.mTime = newTime;
 
+            const oldPrizeJson = JSON.stringify(t.prizeDistribution || {});
+            const newPrizeJson = JSON.stringify(newPrizeDist);
+            if (oldPrizeJson !== newPrizeJson) {
+                updates.prizeDistribution = Object.keys(newPrizeDist).length ? newPrizeDist : null;
+            }
+
             if (Object.keys(updates).length === 0) {
                 closeEditMatchModal();
                 return;
             }
 
-            db.ref('tournaments/' + key).update(updates).then(() => {
+            const cleanNum = normalizeMatchId(newTourneyNum);
+            const ops = [db.ref('tournaments/' + key).update(updates)];
+            if (cleanNum) {
+                ops.push(db.ref('deletedMatches/' + encodeURIComponent(cleanNum)).remove());
+            }
+
+            Promise.all(ops).then(() => {
                 closeEditMatchModal();
                 alert("Updated! ✅");
             });
         }
 
-        // Dynamic Prize Boxes Handler with Icon selector
         function addPrizeBox(type, selectedIcon = 'bi-trophy-fill', tagValue = '', prizeValue = '') {
             const container = document.getElementById('prize_container' + type);
-            const boxId = 'box_' + Date.now() + Math.random().toString(36).substring(2, 5);
-            
-            const boxDiv = document.createElement('div');
-            boxDiv.className = 'prize-box-dynamic';
-            boxDiv.id = boxId;
-            boxDiv.innerHTML = `
-                <button type="button" class="btn-remove-box" onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button>
-                <select class="icon-select" onchange="updateBoxIcon(this)">
-                    <option value="bi-trophy-fill" ${selectedIcon === 'bi-trophy-fill' ? 'selected' : ''}>🏆 Trophy</option>
-                    <option value="bi-award-fill" ${selectedIcon === 'bi-award-fill' ? 'selected' : ''}>🥇 Award</option>
-                    <option value="bi-fire" ${selectedIcon === 'bi-fire' ? 'selected' : ''}>🔥 Kill/Fire</option>
-                    <option value="bi-star-fill" ${selectedIcon === 'bi-star-fill' ? 'selected' : ''}>⭐ Star</option>
-                    <option value="bi-shield-fill-check" ${selectedIcon === 'bi-shield-fill-check' ? 'selected' : ''}>🛡️ Shield</option>
-                </select>
-                <input type="text" class="tag-input" placeholder="Label" value="${tagValue}">
-                <input type="text" class="val-input" placeholder="Prize" value="${prizeValue}">
-            `;
-            container.appendChild(boxDiv);
+            container.appendChild(buildPrizeBoxElement(selectedIcon, tagValue, prizeValue));
         }
 
-        function updateBoxIcon(selectElement) {
-            // Optional callback or styling if needed when icon changes
-        }
+        function updateBoxIcon(selectElement) {}
 
-        // Restore default layout boxes on load
         window.onload = function() {
-            // Card 1 Defaults
             addPrizeBox(1, 'bi-trophy-fill', '1ST PLACE', '800 PKR');
             addPrizeBox(1, 'bi-award-fill', '2ND PLACE', '500 PKR');
             addPrizeBox(1, 'bi-award-fill', '3RD PLACE', '300 PKR');
 
-            // Card 2 Defaults
             addPrizeBox(2, 'bi-fire', '1 KILL', '1000');
             addPrizeBox(2, 'bi-fire', '2 KILL', '600');
             addPrizeBox(2, 'bi-fire', '3 KILL', '400');
 
-            // Card 3 Defaults
             addPrizeBox(3, 'bi-trophy-fill', 'WINNER', '1000 PKR');
 
             setupExtraCardBadges();
@@ -612,9 +745,17 @@
         }
 
         function uploadTournament(type) {
-            const id = Date.now().toString();
-            const manualBadge = document.getElementById('badge_val' + type).value;
-            let data = { id: id, status: "upcoming", timestamp: id, tourneyNum: manualBadge }; 
+            const nowMs = Date.now();
+            const id = `${nowMs}_${Math.random().toString(36).substring(2, 7)}`;
+            const badgeInput = document.getElementById('badge_val' + type);
+            const manualBadge = getNextAvailableMatchId(badgeInput.value);
+            let data = {
+                id: id,
+                matchInstanceId: id,
+                status: "upcoming",
+                timestamp: String(nowMs),
+                tourneyNum: manualBadge
+            }; 
             const mDate = document.getElementById('match_date' + type).value;
             const mTime = document.getElementById('match_time' + type).value;
             if(!mDate && !mTime) return alert("Fill at least Date or Time!");
@@ -627,16 +768,7 @@
             data.version = document.getElementById('map' + type).value || "Classic";
 
             const container = document.getElementById('prize_container' + type);
-            const boxElements = container.getElementsByClassName('prize-box-dynamic');
-            let prizeDistribution = {};
-            
-            for (let i = 0; i < boxElements.length; i++) {
-                const iconVal = boxElements[i].querySelector('.icon-select').value;
-                const tag = boxElements[i].querySelector('.tag-input').value.trim() || `Prize ${i+1}`;
-                const val = boxElements[i].querySelector('.val-input').value.trim() || "0";
-                prizeDistribution[`prize_${i+1}`] = { icon: iconVal, label: tag, amount: val };
-            }
-            data.prizeDistribution = prizeDistribution;
+            data.prizeDistribution = serializePrizeBoxes(container);
 
             if(type === 1) {
                 data.type = document.getElementById('mode1').value;
@@ -651,7 +783,15 @@
             }
 
             if(!data.title) return alert("Fill Title!");
-            db.ref('tournaments/' + id).set(data).then(() => alert("Match Posted! ✅"));
+            const ops = [db.ref('tournaments/' + id).set(data)];
+            if (manualBadge) {
+                ops.push(db.ref('deletedMatches/' + encodeURIComponent(manualBadge)).remove());
+            }
+            Promise.all(ops).then(() => {
+                liveMatchIds.add(manualBadge);
+                badgeInput.value = getNextAvailableMatchId(String((parseInt(manualBadge, 10) || 0) + 1));
+                alert(`Match Posted! Match ID: ${manualBadge} ✅`);
+            });
         }
 
         function toggleExpandLiveItem(id) {
@@ -662,38 +802,158 @@
         }
 
         function sendRoomDetails(regId) {
-            const roomId = document.getElementById(`room_${regId}`).value;
-            const pass = document.getElementById(`pass_${regId}`).value;
+            const roomId = document.getElementById(`room_${regId}`).value.trim();
+            const pass = document.getElementById(`pass_${regId}`).value.trim();
             if(!roomId || !pass) return alert("Enter Details!");
             const sentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
             db.ref('registrations/' + regId).update({ roomID: roomId, roomPass: pass, sentAt: sentTime }).then(() => alert("Room Details Sent! 🎮"));
         }
 
         function deleteMatch(key) { 
-            showConfirm("Delete Match", "Kya aap is Match ko delete karna chahte hain?", function() {
-                db.ref('tournaments/' + key).remove().then(() => alert("Match Deleted!"));
-            });
-        }
-
-        function deletePlayer(key) { 
-            showConfirm("Remove Player", "Kya aap is player ko remove karna chahte hain?", function() {
-                db.ref('registrations/' + key).remove().then(() => alert("Player Removed!"));
-            });
-        }
-
-        async function deleteAllInMatch(matchId) {
-            showConfirm("Delete All Players", `Match ID: ${matchId} ke sabhi registered players ko delete karein?`, async function() {
-                const snap = await db.ref('registrations').get();
-                if(snap.exists()) {
-                    const updates = {};
-                    snap.forEach(child => { if(child.val().tourneyNum == matchId) updates[child.key] = null; });
-                    db.ref('registrations').update(updates).then(() => alert("All players removed! 🔥"));
+            const t = tournamentsCache[key];
+            const matchNum = normalizeMatchId(t?.tourneyNum);
+            const matchFee = parseFloat(t?.entryFee ?? 0) || 0;
+            showConfirm("Delete Match", "Kya aap is Match ko delete karna chahte hain? (Players delete nahi honge, Match ID ke saath DELETED show hoga)", async function() {
+                if (matchNum) {
+                    await db.ref('deletedMatches/' + encodeURIComponent(matchNum)).set({
+                        deletedAt: Date.now(),
+                        title: t?.title || '',
+                        entryFee: matchFee
+                    });
                 }
+                await db.ref('tournaments/' + key).remove();
+                alert("Match Deleted! Players kept safe.");
+            });
+        }
+
+        async function refundPlayerEntryFee(regKey, player) {
+            if (!player?.uid || player?.refunded) return 0;
+            const fee = getPlayerEntryFee(player);
+            if (fee <= 0) return 0;
+
+            const regRefundRef = db.ref('registrations/' + regKey + '/refunded');
+            let claimed = false;
+            await regRefundRef.transaction((alreadyRefunded) => {
+                if (alreadyRefunded) return;
+                claimed = true;
+                return true;
+            });
+            if (!claimed) return 0;
+
+            const userRef = db.ref('users/' + player.uid);
+            await userRef.transaction((current) => {
+                if (!current) return current;
+                const nextWallet = (parseFloat(current.wallet) || 0) + fee;
+                const updated = { ...current, wallet: nextWallet };
+                if (Object.prototype.hasOwnProperty.call(current, 'balance')) {
+                    updated.balance = (parseFloat(current.balance) || 0) + fee;
+                }
+                return updated;
+            });
+
+            await db.ref('refunds/' + player.uid).push({
+                amount: fee,
+                tourneyNum: normalizeMatchId(player?.tourneyNum) || 'N/A',
+                regKey: regKey,
+                timestamp: Date.now()
+            });
+
+            return fee;
+        }
+
+        function deletePlayer(key, forceNoRefund = false) { 
+            const player = registrationsCache[key];
+            const roomSent = forceNoRefund || hasRoomSent(player);
+            const fee = roomSent ? 0 : getPlayerEntryFee(player);
+
+            const title = roomSent ? "Delete Player" : "Remove Player";
+            const message = roomSent
+                ? "Room ID bheji ja chuki hai. Is player ko delete karein? (Kuch bhi refund nahi hoga)"
+                : (fee > 0
+                    ? `Room ID nahi bheji gayi. Is player ko remove karein? Entry fee RS ${fee} wallet mein wapas mil jayegi.`
+                    : "Kya aap is player ko remove karna chahte hain?");
+
+            showConfirm(title, message, async function() {
+                let refundedAmount = 0;
+                if (!roomSent && player && !player.refunded && fee > 0) {
+                    refundedAmount = await refundPlayerEntryFee(key, player);
+                }
+                await db.ref('registrations/' + key).remove();
+                alert(roomSent ? "Player Deleted (No Refund)!" : (refundedAmount > 0 ? `Player Removed & RS ${refundedAmount} Refunded to Wallet!` : "Player Removed!"));
+            });
+        }
+
+        async function deleteAllInMatch(matchId, matchInstanceId = '') {
+            const targetInst = String(matchInstanceId || '').trim();
+            const matchingEntries = allRegistrationsList.filter(p => {
+                const regInst = getMatchInstanceKey(p);
+                return targetInst
+                    ? regInst === targetInst
+                    : (!regInst && normalizeMatchId(p.tourneyNum) === normalizeMatchId(matchId));
+            });
+
+            let refundableCount = 0;
+            let totalRefundPreview = 0;
+            let noRefundCount = 0;
+
+            for (const p of matchingEntries) {
+                const roomSent = hasRoomSent(p);
+                const fee = roomSent ? 0 : getPlayerEntryFee(p);
+                if (!roomSent && !p.refunded && fee > 0) {
+                    refundableCount++;
+                    totalRefundPreview += fee;
+                } else {
+                    noRefundCount++;
+                }
+            }
+
+            const summaryText = matchingEntries.length === 0
+                ? `Match ID: ${matchId} ke sabhi registered players ko delete karein?`
+                : `Match ID: ${matchId} ke ${matchingEntries.length} players delete karein?\n• Refund hoga (Room ID nahi mili): ${refundableCount} players (RS ${totalRefundPreview})\n• Refund nahi hoga (Room ID mili / fee 0): ${noRefundCount} players`;
+
+            showConfirm("Delete All Players", summaryText, async function() {
+                const snap = await db.ref('registrations').get();
+                if (!snap.exists()) return;
+
+                let refundedPlayers = 0;
+                let totalRefundedAmount = 0;
+                const updates = {};
+                const targets = [];
+
+                snap.forEach(child => {
+                    const val = child.val() || {};
+                    const regInst = getMatchInstanceKey(val);
+                    const matches = targetInst
+                        ? regInst === targetInst
+                        : (!regInst && normalizeMatchId(val.tourneyNum) === normalizeMatchId(matchId));
+                    if (matches) {
+                        targets.push({ key: child.key, val });
+                        updates[child.key] = null;
+                    }
+                });
+
+                for (const item of targets) {
+                    if (!hasRoomSent(item.val)) {
+                        const amt = await refundPlayerEntryFee(item.key, item.val);
+                        if (amt > 0) {
+                            refundedPlayers++;
+                            totalRefundedAmount += amt;
+                        }
+                    }
+                }
+
+                await db.ref('registrations').update(updates);
+                alert(
+                    refundedPlayers > 0
+                        ? `All players removed! ${refundedPlayers} players refunded (Total: RS ${totalRefundedAmount}) ✅`
+                        : "All players removed! (No refund needed / Room already sent) 🔥"
+                );
             });
         }
 
         function getFormattedDate(ts) {
-            const d = new Date(Number(ts));
+            const num = Number(ts);
+            const d = Number.isFinite(num) && num > 0 ? new Date(num) : new Date();
             const now = new Date();
             const yesterday = new Date(); yesterday.setDate(now.getDate() - 1);
             let label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -703,24 +963,51 @@
             return { dayName, fullDate: label, time: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) };
         }
 
-        let globalRegistrationsCount = {};
-
-        db.ref('registrations').on('value', (snap) => {
-            globalRegistrationsCount = {};
-            snap.forEach(c => {
-                const reg = c.val();
-                const mNum = reg.tourneyNum;
-                if(mNum) {
-                    globalRegistrationsCount[mNum] = (globalRegistrationsCount[mNum] || 0) + 1;
-                }
-            });
-            triggerTournamentsRender();
+        db.ref('users').on('value', (snap) => {
+            usersCache = snap.val() || {};
+            renderPlayersSection();
         });
 
-        let latestTournamentsSnap = null;
+        db.ref('deletedMatches').on('value', (snap) => {
+            deletedMatchIds = new Set();
+            deletedMatchesCache = {};
+            snap.forEach(c => {
+                const val = c.val();
+                if (val) {
+                    const decodedKey = decodeURIComponent(c.key);
+                    deletedMatchIds.add(decodedKey);
+                    deletedMatchesCache[decodedKey] = val;
+                    deletedMatchesCache[c.key] = val;
+                }
+            });
+            renderPlayersSection();
+        });
+
+        db.ref('registrations').on('value', (snap) => {
+            latestRegistrationsSnap = snap;
+            registrationsCache = {};
+            allRegistrationsList = [];
+            snap.forEach(c => {
+                const reg = c.val() || {};
+                registrationsCache[c.key] = reg;
+                allRegistrationsList.push({ key: c.key, ...reg });
+            });
+            triggerTournamentsRender();
+            renderPlayersSection();
+        });
+
         db.ref('tournaments').on('value', (snap) => {
             latestTournamentsSnap = snap;
+            liveMatchIds = new Set();
+            tournamentsCache = {};
+            snap.forEach(c => {
+                const t = c.val() || {};
+                tournamentsCache[c.key] = t;
+                const mNum = normalizeMatchId(t.tourneyNum);
+                if (mNum) liveMatchIds.add(mNum);
+            });
             triggerTournamentsRender();
+            renderPlayersSection();
         });
 
         function triggerTournamentsRender() {
@@ -729,13 +1016,13 @@
             list.innerHTML = "";
             tournamentsCache = {};
             latestTournamentsSnap.forEach(c => {
-                const t = c.val();
+                const t = c.val() || {};
                 tournamentsCache[c.key] = t;
                 let timeDisplay = (t.mDate && t.mTime) ? `${t.mDate} | ${t.mTime}` : (t.mDate || t.mTime || "");
                 
-                const matchNum = t.tourneyNum || '??';
-                const currentJoined = globalRegistrationsCount[matchNum] || 0;
-                const maxSlots = parseInt(t.totalSlots) || 48;
+                const matchNum = normalizeMatchId(t.tourneyNum) || '??';
+                const currentJoined = getJoinedCountForTournament(c.key, t);
+                const maxSlots = parseInt(t.totalSlots, 10) || 48;
                 const isFull = currentJoined >= maxSlots;
                 const isFinished = t.status === 'finished';
 
@@ -756,10 +1043,10 @@
 
                 list.innerHTML += `
                 <div class="t-item-wrapper ${isFull ? 'full-match' : ''} ${isFinished ? 'finished-match' : ''}">
-                    <div class="t-item" onclick="toggleExpandLiveItem('${t.id}')">
+                    <div class="t-item" onclick="toggleExpandLiveItem('${t.id || c.key}')">
                         <div class="t-info">
                             <span class="t-id-badge">MATCH ID: ${matchNum}</span>
-                            <span class="t-name">${t.title}</span>
+                            <span class="t-name">${t.title || 'Tournament'}</span>
                             <span class="t-tagline">${t.tagLine || ''}</span>
                             <div class="t-time-info"><i class="bi bi-clock"></i> ${timeDisplay}</div>
                             <div class="t-slots-badge ${isFull ? 'full' : ''}">
@@ -772,7 +1059,7 @@
                             <button class="btn-del-match" onclick="deleteMatch('${c.key}')">DELETE</button>
                         </div>
                     </div>
-                    <div id="expandBox_${t.id}" class="t-details-expand">
+                    <div id="expandBox_${t.id || c.key}" class="t-details-expand">
                         <div class="expand-header-bar">
                             <button class="btn-edit-match" onclick="openEditMatchModal('${c.key}')"><i class="bi bi-pencil-square"></i> EDIT</button>
                             <button class="btn-finish-match ${isFinished ? 'is-finished' : ''}" onclick="toggleFinishMatch('${c.key}')">FINISHED</button>
@@ -791,56 +1078,73 @@
             });
         }
 
-        db.ref('registrations').on('value', async (snap) => {
+        function renderPlayersSection() {
             const container = document.getElementById('playerContainer');
-            container.innerHTML = "<p style='text-align:center; padding:20px; color:#666;'>Syncing Player Profiles...</p>";
-            const regs = [];
-            snap.forEach(c => { regs.push({ key: c.key, ...c.val() }); });
-            regs.sort((a,b) => b.timestamp - a.timestamp);
+            if (!latestRegistrationsSnap) return;
+
+            const regs = [...allRegistrationsList];
+            regs.sort((a,b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
             const groups = {};
             regs.forEach(p => {
                 const dateInfo = getFormattedDate(p.timestamp);
                 const dateKey = dateInfo.fullDate;
                 if(!groups[dateKey]) groups[dateKey] = { dayName: dateInfo.dayName, matches: {} };
-                const mId = p.tourneyNum || "Unknown";
-                if(!groups[dateKey].matches[mId]) groups[dateKey].matches[mId] = [];
-                groups[dateKey].matches[mId].push(p);
+                const mId = normalizeMatchId(p.tourneyNum) || "Unknown";
+                const instKey = getMatchInstanceKey(p);
+                const bucketKey = instKey ? `${mId}__${instKey}` : mId;
+                if(!groups[dateKey].matches[bucketKey]) {
+                    groups[dateKey].matches[bucketKey] = { mId, instKey, players: [] };
+                }
+                groups[dateKey].matches[bucketKey].players.push(p);
             });
+
             let htmlContent = "";
             for (const date in groups) {
                 htmlContent += `<div class="date-divider">${groups[date].dayName ? groups[date].dayName + " - " : ""}${date}</div>`;
-                for (const mId in groups[date].matches) {
-                    const groupPlayers = groups[date].matches[mId];
-                    const groupId = encodeURIComponent(date + '_' + mId).replace(/%/g, '');
+                for (const bucketKey in groups[date].matches) {
+                    const bucket = groups[date].matches[bucketKey];
+                    const mId = bucket.mId;
+                    const instKey = bucket.instKey;
+                    const groupPlayers = bucket.players;
+                    const groupId = encodeURIComponent(date + '_' + bucketKey).replace(/%/g, '');
                     const groupKeys = groupPlayers.map(p => p.key);
                     const encodedKeys = encodeURIComponent(JSON.stringify(groupKeys));
                     const selectedSet = selectedPlayersByGroup[groupId] || new Set();
                     const prevRoom = document.getElementById('bulkRoom_' + groupId)?.value || '';
                     const prevPass = document.getElementById('bulkPass_' + groupId)?.value || '';
                     const panelOpenClass = openBulkPanels[groupId] ? 'open' : '';
+                    const isLiveInstance = instKey
+                        ? Object.values(tournamentsCache).some(t => getMatchInstanceKey(t) === instKey)
+                        : liveMatchIds.has(mId);
+                    const isDeletedMatch = !isLiveInstance && (deletedMatchIds.has(mId) || latestTournamentsSnap !== null);
 
-                    htmlContent += `<div class="match-group-wrapper"><div class="match-header-row"><div class="match-id-header">MATCH ID: ${mId}</div><div class="match-header-actions"><button class="btn-room-toggle" onclick="toggleBulkRoomPanel('${groupId}')"><i class="bi bi-key-fill"></i> Room ID &amp; Pass</button><button class="btn-delete-all" onclick="deleteAllInMatch('${mId}')">Delete All</button></div></div>`;
+                    htmlContent += `<div class="match-group-wrapper ${isDeletedMatch ? 'is-deleted-match' : ''}"><div class="match-header-row"><div class="match-header-left"><div class="match-id-header">MATCH ID: ${mId}</div>${isDeletedMatch ? '<span class="match-deleted-badge">DELETED</span>' : ''}</div><div class="match-header-actions"><button class="btn-room-toggle" onclick="toggleBulkRoomPanel('${groupId}')"><i class="bi bi-key-fill"></i> Room ID &amp; Pass</button><button class="btn-delete-all" onclick="deleteAllInMatch('${mId}', '${instKey}')">Delete All</button></div></div>`;
                     htmlContent += `<div id="bulkPanel_${groupId}" class="bulk-room-panel ${panelOpenClass}"><input type="text" id="bulkRoom_${groupId}" placeholder="Room ID" value="${prevRoom}"><input type="text" id="bulkPass_${groupId}" placeholder="Password" value="${prevPass}"><button class="btn-send-all" onclick="sendRoomToSelected('${groupId}', '${encodedKeys}')">Send to All</button><span class="bulk-select-hint">Tap players to tick (empty = all)</span></div>`;
                     htmlContent += `<div class="player-scroll-container">`;
                     let counter = 0;
                     for (const p of groupPlayers) {
                         counter++;
-                        const time = new Date(Number(p.timestamp)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-                        let userProfile = { profilePic: "", displayName: "Guest", email: "N/A" };
-                        if(p.uid) {
-                            const userSnap = await db.ref('users/' + p.uid).get();
-                            if(userSnap.exists()) userProfile = userSnap.val();
-                        }
+                        const time = getFormattedDate(p.timestamp).time;
+                        const userProfile = (p.uid && usersCache[p.uid]) ? usersCache[p.uid] : { profilePic: "", name: "Guest", displayName: "Guest", email: "N/A", phone: "N/A" };
+                        const displayUserName = userProfile.name || userProfile.displayName || 'Guest';
+                        const displayUserEmail = userProfile.email || 'N/A';
+                        const displayUserPhone = userProfile.phone || 'N/A';
                         const isChecked = selectedSet.has(p.key);
-                        const hasSentRoom = Boolean(p.sentAt || (p.roomID && p.roomPass));
-                        let controlHtml = p.isDone ? `<div class="done-section"><i class="bi bi-patch-check-fill done-tick"></i><div class="done-time">JOINED ✅</div><button class="btn-delete-player" onclick="deletePlayer('${p.key}')">REMOVE</button></div>` : `<div class="room-box"><div class="room-row"><input type="text" id="room_${p.key}" class="room-input" placeholder="Room ID" value="${p.roomID || ''}"><input type="text" id="pass_${p.key}" class="room-input" placeholder="Pass" value="${p.roomPass || ''}"></div><button class="btn-send-large" onclick="sendRoomDetails('${p.key}')">SEND ROOM</button><button class="btn-delete-player" style="background:#333;" onclick="deletePlayer('${p.key}')">REMOVE</button></div>`;
-                        htmlContent += `<div id="pcard_${p.key}" class="player-card ${isChecked ? 'selected-player' : ''}" onclick="togglePlayerSelection('${groupId}', '${p.key}')"><div class="badge-group"><button type="button" id="ptick_${p.key}" class="player-tick-btn ${isChecked ? 'checked' : ''}" onclick="event.stopPropagation(); togglePlayerSelection('${groupId}', '${p.key}')">${isChecked ? '<i class="bi bi-check-lg"></i>' : ''}</button><span class="player-count-badge">#${counter}</span><span class="time-stamp-big">${time}</span></div><div class="app-user-info"><img src="${userProfile.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" class="app-user-photo"><div class="app-user-text"><p class="app-user-name">${userProfile.displayName}</p><p class="app-user-email">${userProfile.email}</p></div></div><div class="player-detail">${p.playerName}${hasSentRoom ? '<span class="sent-green-tick" title="Room Sent"><i class="bi bi-check-circle-fill"></i></span>' : ''}</div><div class="player-uid">UID: ${p.playerUID || "N/A"}</div><div onclick="event.stopPropagation();">${controlHtml}</div></div>`;
+                        const hasSentRoom = hasRoomSent(p);
+                        const actionBtnHtml = hasSentRoom
+                            ? `<button class="btn-delete-player" onclick="deletePlayer('${p.key}', true)">DELETE</button>`
+                            : `<button class="btn-remove-refund" onclick="deletePlayer('${p.key}', false)">REMOVE</button>`;
+                        let controlHtml = p.isDone
+                            ? `<div class="done-section"><i class="bi bi-patch-check-fill done-tick"></i><div class="done-time">JOINED ✅</div>${actionBtnHtml}</div>`
+                            : `<div class="room-box"><div class="room-row"><input type="text" id="room_${p.key}" class="room-input" placeholder="Room ID" value="${p.roomID || ''}"><input type="text" id="pass_${p.key}" class="room-input" placeholder="Pass" value="${p.roomPass || ''}"></div><button class="btn-send-large" onclick="sendRoomDetails('${p.key}')">SEND ROOM</button>${actionBtnHtml}</div>`;
+                        htmlContent += `<div id="pcard_${p.key}" class="player-card ${isChecked ? 'selected-player' : ''}" onclick="togglePlayerSelection('${groupId}', '${p.key}')"><div class="badge-group"><button type="button" id="ptick_${p.key}" class="player-tick-btn ${isChecked ? 'checked' : ''}" onclick="event.stopPropagation(); togglePlayerSelection('${groupId}', '${p.key}')">${isChecked ? '<i class="bi bi-check-lg"></i>' : ''}</button><span class="player-count-badge">#${counter}</span><span class="time-stamp-big">${time}</span></div><div class="app-user-info"><img src="${userProfile.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png'}" class="app-user-photo"><div class="app-user-text"><p class="app-user-name">${displayUserName}</p><p class="app-user-email"><i class="bi bi-envelope"></i> ${displayUserEmail}</p><p class="app-user-phone"><i class="bi bi-telephone"></i> ${displayUserPhone}</p></div></div><div class="player-detail">${p.playerName || 'Player'}${hasSentRoom ? '<span class="sent-green-tick" title="Room Sent"><i class="bi bi-check-circle-fill"></i></span>' : ''}</div><div class="player-uid">UID: ${p.playerUID || "N/A"}</div><div onclick="event.stopPropagation();">${controlHtml}</div></div>`;
                     }
                     htmlContent += `</div></div>`;
                 }
             }
             container.innerHTML = htmlContent || "<p style='text-align:center;'>No Players Found.</p>";
-        });
+        }
     </script>
 </body>
 </html>

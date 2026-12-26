@@ -125,7 +125,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-        import { getDatabase, ref, onValue, update, remove, get, set } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+        import { getDatabase, ref, onValue, update, remove, set } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyANjbQLKEpV0Mj5e5PJzCPZvFo8a5vzy_k",
@@ -156,7 +156,12 @@
                 try {
                     const key = encodeEmailKey(target);
                     if (banned) {
-                        await set(ref(db, `bannedEmails/${key}`), true);
+                        await set(ref(db, `bannedEmails/${key}`), {
+                            banned: true,
+                            suspended: true,
+                            status: "Suspended",
+                            updatedAt: Date.now()
+                        });
                     } else {
                         await remove(ref(db, `bannedEmails/${key}`));
                     }
@@ -295,8 +300,8 @@
                                 if (outEl) outEl.innerText = `Out: RS ${shownOut}`;
                             });
 
-                            const topDeposit = offsets.depositCleared ? 0 : totalDepositSum;
-                            const topWithdraw = offsets.withdrawCleared ? 0 : totalWithdrawSum;
+                            const topDeposit = totalDepositSum;
+                            const topWithdraw = totalWithdrawSum;
 
                             document.getElementById('totalDeposit').innerText = `Deposit: RS ${topDeposit <= 0 ? 0 : topDeposit}`;
                             document.getElementById('totalWithdraw').innerText = `Withdraw: RS ${topWithdraw <= 0 ? 0 : topWithdraw}`;
@@ -343,7 +348,7 @@
 
         window.toggleBan = (uid, currentStatus) => {
             const newStatus = (currentStatus === "Banned") ? "Active" : "Banned";
-            showConfirm("Status Change", "User status change karein?", async function() {
+            showConfirm("Status Change", `User ko ${newStatus === "Banned" ? "Suspend / Ban" : "Active"} karein?`, async function() {
                 const user = usersCache[uid];
                 await update(ref(db, `users/${uid}`), { status: newStatus });
                 await syncBannedEmail(user, newStatus === "Banned");
@@ -351,12 +356,24 @@
         };
 
         window.deleteUser = (uid) => {
-            showConfirm("Delete User", "User hamesha ke liye delete karein?", async function() {
-                const user = usersCache[uid];
+            const user = usersCache[uid];
+            const wasBanned = user?.status === "Banned";
+            const confirmMsg = wasBanned
+                ? "Yeh user Banned hai. Delete karne ke baad bhi Suspended lock rahega. Delete karein?"
+                : "User ka record delete karein? (Suspend lock nahi lagega, dobara register karna parega)";
+
+            showConfirm("Delete User", confirmMsg, async function() {
                 try {
                     await remove(ref(db, `users/${uid}`));
-                    await syncBannedEmail(user, true);
-                    alert("User deleted!");
+                    if (wasBanned) {
+                        // Ban ke saath delete: Suspended lock barqarar rahe
+                        await syncBannedEmail(user, true);
+                        alert("Banned user deleted (Suspended lock kept)!");
+                    } else {
+                        // Normal delete: koi ban lock nahi
+                        await syncBannedEmail(user, false);
+                        alert("User deleted! User can register again.");
+                    }
                 } catch (err) {
                     alert("Delete failed: " + err.message);
                 }
