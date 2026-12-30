@@ -51,8 +51,8 @@
         .player-item img { width: 45px; height: 45px; border-radius: 50%; margin-right: 12px; border: 1px solid #06b6d4; object-fit: cover; }
         .rank-tag { background: rgba(6, 182, 212, 0.16); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.4); width: 38px; text-align: center; padding: 4px 0; border-radius: 6px; font-size: 12px; margin-right: 10px; font-weight: bold; }
         .player-actions { display: flex; gap: 6px; flex-shrink: 0; }
-        .del-pts-btn { background: rgba(250, 204, 21, 0.16); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.45); padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-        .del-pts-btn:hover { background: #eab308; color: #090b0f; }
+        .edit-btn { background: rgba(6, 182, 212, 0.18); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.5); padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .edit-btn:hover { background: #06b6d4; color: #061217; }
         .del-btn { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
         .del-btn:hover { background: #f43f5e; color: #fff; }
 
@@ -69,11 +69,17 @@
         .user-item-email { display: block; font-size: 11px; color: #94a3b8; }
         .user-item-wallet { display: block; font-size: 12px; font-weight: 700; color: #facc15; margin-top: 2px; }
 
+        #editPlayerModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(9, 11, 15, 0.86); z-index: 1900; justify-content: center; align-items: center; }
+        .edit-modal-content { background: #12161f; padding: 22px; border-radius: 12px; width: 88%; max-width: 360px; border: 1px solid #242c3d; text-align: center; }
+        .edit-modal-content h3 { margin: 0 0 10px; color: #22d3ee; }
+        .edit-label { display: block; font-size: 12px; color: #94a3b8; margin-top: 8px; font-weight: 700; }
+
         #customModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(9, 11, 15, 0.84); z-index: 2000; justify-content: center; align-items: center; }
         .custom-modal-content { background: #12161f; padding: 22px; border-radius: 12px; width: 85%; max-width: 320px; border: 1px solid #242c3d; text-align: center; }
         .modal-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
         .modal-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
         .btn-cancel { background: #171c28; color: #f1f5f9; border: 1px solid #242c3d; }
+        .btn-save { background: #10b981; color: #061217; }
         .btn-danger { background: #f43f5e; color: #fff; }
     </style>
 </head>
@@ -123,6 +129,21 @@
         </div>
     </div>
 
+    <div id="editPlayerModal">
+        <div class="edit-modal-content">
+            <h3>Edit Kills &amp; Points</h3>
+            <div id="editPlayerName" style="font-size:13px; color:#e2e8f0; font-weight:700; margin-bottom:6px;"></div>
+            <span class="edit-label">Kills</span>
+            <input type="number" id="edit-kills-input" min="0" placeholder="Enter Kills">
+            <span class="edit-label">Points</span>
+            <input type="number" id="edit-points-input" min="0" step="any" placeholder="Enter Points">
+            <div class="modal-buttons">
+                <button type="button" class="modal-btn btn-cancel" onclick="closeEditPlayerModal()">Cancel</button>
+                <button type="button" class="modal-btn btn-save" onclick="saveEditedPlayerStats()">Save</button>
+            </div>
+        </div>
+    </div>
+
     <div id="customModal">
         <div class="custom-modal-content">
             <h3 id="modalTitle">Confirmation</h3>
@@ -159,14 +180,15 @@
         let depositsCache = {};
         let existingLbCache = {};
         let excludedLbCache = {};
-        let pointsResetCache = {};
+        let pointsBaseCache = {};
         let selectedUserUid = null;
+        let editingPlayerUid = null;
         let isLeaderboardEnabled = true;
 
         let lbLoaded = false;
         let usersLoaded = false;
         let depositsLoaded = false;
-        let seenDepositSignatures = new Set();
+        let seenDepositKeys = new Set();
         let depositsBaselineReady = false;
 
         function getUserName(u) {
@@ -181,10 +203,6 @@
             const val = (u && u.email || '').toString().trim();
             return val || 'No Email';
         }
-        function getUserDepositPoints(uid) {
-            const totals = computeDepositTotals();
-            return Number(totals[uid] || 0);
-        }
         function extractDepositUid(d) {
             if (!d || typeof d !== 'object') return null;
             return (d.userId || d.uid || d.user_id || '').toString().trim() || null;
@@ -193,9 +211,36 @@
             const s = (status || '').toString().trim().toLowerCase();
             return s === 'success' || s === 'successful' || s === 'approved' || s === 'completed' || s === 'paid';
         }
-        function getDepositSignature(depKey, d) {
-            const uid = extractDepositUid(d);
-            return `${depKey}_${uid}_${(d && d.status) || ''}_${(d && d.amount) || 0}`;
+        function computeDepositTotals() {
+            const totals = {};
+            Object.values(depositsCache || {}).forEach((d) => {
+                const uid = extractDepositUid(d);
+                if (!uid || !isDepositSuccess(d && d.status)) return;
+                const amt = parseFloat(d.amount || 0);
+                if (amt > 0) {
+                    totals[uid] = (totals[uid] || 0) + amt;
+                }
+            });
+            return totals;
+        }
+        function getEffectivePointsForUser(uid, depositTotals = null) {
+            const totals = depositTotals || computeDepositTotals();
+            const depPts = Number(totals[uid] || 0);
+            const baseObj = pointsBaseCache[uid];
+            const prevLb = existingLbCache[uid];
+
+            if (baseObj && typeof baseObj === 'object') {
+                const basePts = Number(baseObj.points || 0);
+                const baseDepSnapshot = Number(baseObj.depositSnapshot || 0);
+                const newDepositDelta = Math.max(0, depPts - baseDepSnapshot);
+                return basePts + newDepositDelta;
+            }
+
+            const lbPts = Number((prevLb && prevLb.points) || 0);
+            return Math.max(depPts, lbPts);
+        }
+        function getUserDepositPoints(uid) {
+            return getEffectivePointsForUser(uid);
         }
 
         database.ref('settings/leaderboardEnabled').on('value', (snap) => {
@@ -239,13 +284,14 @@
                 return;
             }
 
+            const totals = computeDepositTotals();
             let count = 0;
             entries.forEach(([uid, u]) => {
                 if (!u || typeof u !== 'object') return;
                 const name = getUserName(u);
                 const phone = getUserPhone(u);
                 const email = getUserEmail(u);
-                const depositPts = getUserDepositPoints(uid);
+                const depositPts = getEffectivePointsForUser(uid, totals);
                 const photo = u.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
 
                 if (
@@ -297,17 +343,63 @@
             document.getElementById("customModal").style.display = "none";
         }
 
-        function computeDepositTotals() {
-            const totals = {};
-            Object.values(depositsCache || {}).forEach((d) => {
-                const uid = extractDepositUid(d);
-                if (!uid || !isDepositSuccess(d && d.status)) return;
-                const amt = parseFloat(d.amount || 0);
-                if (amt > 0) {
-                    totals[uid] = (totals[uid] || 0) + amt;
-                }
+        function openEditPlayerModal(uid) {
+            const entry = existingLbCache[uid] || {};
+            const user = usersCache[uid] || {};
+            editingPlayerUid = uid;
+
+            const currentKills = getActiveKillsForUser(uid);
+            const currentPoints = getEffectivePointsForUser(uid);
+
+            document.getElementById('editPlayerName').textContent = getUserName(user) !== 'No Name' ? getUserName(user) : (entry.name || 'No Name');
+            document.getElementById('edit-kills-input').value = currentKills;
+            document.getElementById('edit-points-input').value = currentPoints;
+            document.getElementById('editPlayerModal').style.display = 'flex';
+        }
+
+        function closeEditPlayerModal() {
+            editingPlayerUid = null;
+            document.getElementById('editPlayerModal').style.display = 'none';
+        }
+
+        function saveEditedPlayerStats() {
+            const uid = editingPlayerUid;
+            if (!uid) return;
+
+            const killsVal = parseInt(document.getElementById('edit-kills-input').value, 10);
+            const pointsVal = parseFloat(document.getElementById('edit-points-input').value);
+            if (isNaN(killsVal) || killsVal < 0) return alert("Valid kills likhein!");
+            if (isNaN(pointsVal) || pointsVal < 0) return alert("Valid points likhein!");
+
+            const totals = computeDepositTotals();
+            const depSnapshot = Number(totals[uid] || 0);
+            const user = usersCache[uid] || {};
+            const prev = existingLbCache[uid] || {};
+
+            delete excludedLbCache[uid];
+            pointsBaseCache[uid] = { points: pointsVal, depositSnapshot: depSnapshot };
+
+            const payload = {
+                uid: uid,
+                name: getUserName(user) !== 'No Name' ? getUserName(user) : (prev.name || 'No Name'),
+                photo: user.profilePic || prev.photo || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
+                kills: killsVal,
+                points: pointsVal
+            };
+
+            existingLbCache[uid] = { ...prev, ...payload };
+
+            Promise.all([
+                database.ref('LeaderboardExcluded/' + uid).remove(),
+                database.ref('LeaderboardPointsBase/' + uid).set(pointsBaseCache[uid]),
+                database.ref('Leaderboard/' + uid).update(payload)
+            ]).then(() => {
+                closeEditPlayerModal();
+                rebuildAndRenderLeaderboard(true);
+                alert("Kills & Points updated!");
+            }).catch((err) => {
+                alert("Update error: " + err.message);
             });
-            return totals;
         }
 
         function findUserByQuery(query) {
@@ -334,10 +426,7 @@
         function renderUserPreview(uid, user) {
             selectedUserUid = uid;
             const totals = computeDepositTotals();
-            const prevLb = existingLbCache[uid] || {};
-            const points = pointsResetCache[uid]
-                ? 0
-                : Number(totals[uid] !== undefined ? totals[uid] : (prevLb.points || 0));
+            const points = getEffectivePointsForUser(uid, totals);
             const currentKills = getActiveKillsForUser(uid);
 
             document.getElementById('user-preview-dp').src = user.profilePic || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
@@ -384,9 +473,7 @@
             const user = usersCache[selectedUserUid] || {};
             const totals = computeDepositTotals();
             const prev = existingLbCache[selectedUserUid] || {};
-            const points = pointsResetCache[selectedUserUid]
-                ? 0
-                : Number(totals[selectedUserUid] !== undefined ? totals[selectedUserUid] : (prev.points || 0));
+            const points = getEffectivePointsForUser(selectedUserUid, totals);
 
             delete excludedLbCache[selectedUserUid];
 
@@ -418,24 +505,22 @@
             const depPts = Number(totals[uid] || 0);
             if (!uid || depPts <= 0) return;
 
-            delete pointsResetCache[uid];
-
             const user = usersCache[uid] || {};
             const prev = existingLbCache[uid] || {};
             const kills = prev.kills !== undefined ? parseInt(prev.kills, 10) : 0;
+            const effectivePts = getEffectivePointsForUser(uid, totals);
 
             const payload = {
                 uid: uid,
                 name: getUserName(user) !== 'No Name' ? getUserName(user) : (prev.name || 'No Name'),
                 photo: user.profilePic || prev.photo || 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
                 kills: isNaN(kills) ? 0 : kills,
-                points: depPts
+                points: effectivePts
             };
 
             delete excludedLbCache[uid];
             existingLbCache[uid] = { ...prev, ...payload };
 
-            database.ref('LeaderboardPointsReset/' + uid).remove();
             database.ref('LeaderboardExcluded/' + uid).remove();
             database.ref('Leaderboard/' + uid).update(payload);
         }
@@ -452,21 +537,19 @@
                 if (excludedLbCache[uid]) return;
 
                 const user = usersCache[uid];
-                const depPts = pointsResetCache[uid]
-                    ? 0
-                    : (depositTotals[uid] !== undefined ? Number(depositTotals[uid]) : Number(entry.points || 0));
+                const pts = getEffectivePointsForUser(uid, depositTotals);
 
                 merged[uid] = {
                     key: uid,
                     name: user ? getUserName(user) : (entry.name || "No Name"),
                     photo: user ? (user.profilePic || entry.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png") : (entry.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png"),
                     kills: parseInt(entry.kills || 0, 10),
-                    points: depPts
+                    points: pts
                 };
             });
 
             Object.entries(depositTotals).forEach(([uid, depPts]) => {
-                if (excludedLbCache[uid] || pointsResetCache[uid]) return;
+                if (excludedLbCache[uid] || Number(depPts || 0) <= 0) return;
                 const user = usersCache[uid] || {};
                 const prev = merged[uid] || {};
 
@@ -475,7 +558,7 @@
                     name: user ? getUserName(user) : (prev.name || "No Name"),
                     photo: user.profilePic || prev.photo || "https://cdn-icons-png.flaticon.com/512/149/149071.png",
                     kills: prev.kills !== undefined ? parseInt(prev.kills, 10) : 0,
-                    points: Number(depPts || 0)
+                    points: getEffectivePointsForUser(uid, depositTotals)
                 };
             });
 
@@ -509,7 +592,7 @@
                             </div>
                         </div>
                         <div class="player-actions">
-                            <button class="del-pts-btn" onclick="deletePlayerPoints('${p.key}')">DELETE POINT</button>
+                            <button class="edit-btn" onclick="openEditPlayerModal('${p.key}')">EDIT</button>
                             <button class="del-btn" onclick="deletePlayer('${p.key}')">DEL</button>
                         </div>
                     </div>
@@ -522,9 +605,7 @@
 
             if (selectedUserUid && usersCache[selectedUserUid]) {
                 const u = usersCache[selectedUserUid];
-                const pts = pointsResetCache[selectedUserUid]
-                    ? 0
-                    : Number(depositTotals[selectedUserUid] !== undefined ? depositTotals[selectedUserUid] : ((existingLbCache[selectedUserUid] && existingLbCache[selectedUserUid].points) || 0));
+                const pts = getEffectivePointsForUser(selectedUserUid, depositTotals);
                 document.getElementById('user-preview-points').textContent = 'Points: ' + pts;
                 document.getElementById('user-preview-kills').textContent = 'Current Kills: ' + getActiveKillsForUser(selectedUserUid);
                 document.getElementById('user-preview-name').textContent = getUserName(u);
@@ -534,8 +615,8 @@
             }
         }
 
-        database.ref('LeaderboardPointsReset').on('value', (snap) => {
-            pointsResetCache = snap.val() || {};
+        database.ref('LeaderboardPointsBase').on('value', (snap) => {
+            pointsBaseCache = snap.val() || {};
             if (lbLoaded) rebuildAndRenderLeaderboard(false);
         });
 
@@ -564,10 +645,9 @@
             const uid = extractDepositUid(d);
             if (!uid || !isDepositSuccess(d.status)) return;
 
-            const sig = getDepositSignature(depKey, d);
             const wasExcluded = Boolean(excludedLbCache[uid]);
-            const isNewDeposit = depositsBaselineReady && !seenDepositSignatures.has(sig);
-            seenDepositSignatures.add(sig);
+            const isNewDeposit = depositsBaselineReady && !seenDepositKeys.has(depKey);
+            seenDepositKeys.add(depKey);
 
             if (isNewDeposit || wasExcluded) {
                 autoPushDepositUserToLeaderboard(uid);
@@ -583,7 +663,7 @@
             Object.entries(val).forEach(([depKey, d]) => {
                 const uid = extractDepositUid(d);
                 if (uid && isDepositSuccess(d && d.status)) {
-                    seenDepositSignatures.add(getDepositSignature(depKey, d));
+                    seenDepositKeys.add(depKey);
                 }
             });
 
@@ -612,25 +692,6 @@
             }
             rebuildAndRenderLeaderboard(lbLoaded && usersLoaded);
         });
-
-        function deletePlayerPoints(key) {
-            showConfirm("Delete Points", "Is player ke points 0 kar dein?", function() {
-                pointsResetCache[key] = true;
-                if (existingLbCache[key]) {
-                    existingLbCache[key].points = 0;
-                }
-
-                Promise.all([
-                    database.ref('LeaderboardPointsReset/' + key).set(true),
-                    database.ref('Leaderboard/' + key + '/points').set(0)
-                ]).then(() => {
-                    rebuildAndRenderLeaderboard(false);
-                    alert("Points reset to 0!");
-                }).catch((err) => {
-                    alert("Points reset error: " + err.message);
-                });
-            });
-        }
 
         function deletePlayer(key) {
             showConfirm("Delete Player", "Is player ko leaderboard se permanently remove karein?", function() {

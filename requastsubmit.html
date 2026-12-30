@@ -200,6 +200,14 @@
             return "Unknown User";
         }
 
+        function getPhoneFast(uid, dataPhone) {
+            if (dataPhone && String(dataPhone).trim() !== "" && dataPhone !== "N/A") return String(dataPhone).trim();
+            if (uid && allUsersCache[uid] && allUsersCache[uid].phone) {
+                return String(allUsersCache[uid].phone).trim();
+            }
+            return "N/A";
+        }
+
         function showConfirm(title, text, okClass, callback) {
             document.getElementById("modalTitle").innerText = title;
             document.getElementById("modalText").innerText = text;
@@ -248,6 +256,7 @@
                 const isSuccess = data.status === "Successful";
                 const isRejected = data.status === "Rejected";
                 const userEmail = getEmailFast(data.userId, data.email);
+                const userPhone = getPhoneFast(data.userId, data.phone);
                 const timeStr = formatDateTime(data.timestamp || data.date);
 
                 let statusBg = '#f39c12';
@@ -262,6 +271,7 @@
                     <div class="req-item ${cardBorderClass}">
                         <span class="time-badge">🕒 ${timeStr}</span>
                         <p class="info-p" title="${userEmail}">Email: <b style="color:#2ecc71">${userEmail}</b></p>
+                        <p class="info-p" title="${userPhone}">Phone: <b style="color:#4ed1ff">${userPhone}</b></p>
                         <p class="info-p">TID: <b style="color:#f1c40f">${data.tid || 'N/A'}</b></p>
                         <p class="info-p">Amount: <b>RS. ${data.amount}</b></p>
                         <p class="info-p">Status: <span class="status-tag" style="background:${statusBg}">${data.status || 'Pending'}</span></p>
@@ -300,6 +310,7 @@
                 const isSuccess = data.status === "Successful";
                 const isRejected = data.status === "Rejected";
                 const userEmail = getEmailFast(data.userId, data.email);
+                const userPhone = getPhoneFast(data.userId, data.phone);
                 const timeStr = formatDateTime(data.timestamp || data.date);
                 
                 const uNum = data.num || data.number || "Not Found";
@@ -318,6 +329,7 @@
                     <div class="req-item ${cardBorderClass}">
                         <span class="time-badge">🕒 ${timeStr}</span>
                         <p class="info-p" title="${userEmail}">Email: <b style="color:#2ecc71">${userEmail}</b></p>
+                        <p class="info-p" title="${userPhone}">Phone: <b style="color:#4ed1ff">${userPhone}</b></p>
                         <p class="info-p">Name: <b>${uName}</b></p>
                         <p class="info-p">No: <b style="color:#f1c40f">${uNum}</b></p>
                         <p class="info-p">Amount: <b>${data.amount}</b></p>
@@ -359,6 +371,7 @@
                 const isSuccess = data.status === "Successful";
                 const isRejected = data.status === "Rejected";
                 const userEmail = getEmailFast(data.userId, data.email);
+                const userPhone = getPhoneFast(data.userId, data.phone);
                 const timeStr = formatDateTime(data.timestamp || data.date);
                 
                 let statusBg = '#f1c40f';
@@ -373,6 +386,7 @@
                     <div class="req-item ${cardBorderClass}">
                         <span class="time-badge">🕒 ${timeStr}</span>
                         <p class="info-p">Email: <b style="color:#2ecc71">${userEmail}</b></p>
+                        <p class="info-p" title="${userPhone}">Phone: <b style="color:#4ed1ff">${userPhone}</b></p>
                         <p class="info-p">Player Name: <b>${data.playerName || 'N/A'}</b></p>
                         <p class="info-p">Player ID: <b style="color:#f1c40f">${data.playerId || 'N/A'}</b></p>
                         <p class="info-p">Item: <b style="color:#4ed1ff">${data.itemName || 'Diamond Pack'}</b></p>

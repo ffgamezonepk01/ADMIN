@@ -25,7 +25,16 @@
             border-bottom: 1.5px solid rgba(245, 166, 35, 0.25);
             position: sticky; top: 0; z-index: 50;
         }
-        .admin-header i { color: var(--accent-yellow); font-size: 1.3rem; }
+        .header-logo-btn {
+            background: rgba(245, 166, 35, 0.14);
+            border: 1px solid rgba(245, 166, 35, 0.45);
+            color: var(--accent-yellow);
+            width: 40px; height: 40px; border-radius: 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; cursor: pointer;
+            transition: transform 0.15s ease, background 0.2s ease;
+        }
+        .header-logo-btn:active { transform: scale(0.92); background: rgba(245, 166, 35, 0.25); }
         .admin-header h2 { font-size: 18px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; }
 
         .container { padding: 20px; max-width: 650px; margin: 0 auto; }
@@ -51,6 +60,12 @@
         .toggle-row:last-child { margin-bottom: 0; }
         .method-left { display: flex; align-items: center; gap: 12px; }
         .method-left img { width: 38px; height: 38px; border-radius: 50%; object-fit: contain; background: #000; border: 1px solid #333; }
+        .method-icon-badge {
+            width: 38px; height: 38px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: rgba(245, 166, 35, 0.14); color: var(--accent-yellow);
+            border: 1px solid rgba(245, 166, 35, 0.4); font-size: 16px; flex-shrink: 0;
+        }
         .method-left b { display: block; font-size: 14px; }
         .method-left small { font-size: 11px; color: #aaa; }
 
@@ -70,11 +85,11 @@
         .field-group { margin-bottom: 14px; }
         .field-group:last-child { margin-bottom: 0; }
         label { display: block; font-size: 12px; color: #ccc; margin-bottom: 6px; font-weight: 700; }
-        input[type="number"] {
+        input[type="number"], input[type="text"] {
             width: 100%; padding: 13px 14px; border-radius: 12px;
             border: 1px solid #333; background: var(--bg-primary); color: #fff; font-size: 15px;
         }
-        input[type="number"]:focus { outline: none; border-color: var(--accent-yellow); }
+        input:focus { outline: none; border-color: var(--accent-yellow); }
 
         .save-btn {
             width: 100%; padding: 16px; border: none; border-radius: 14px;
@@ -165,71 +180,93 @@
             padding: 16px;
             margin-bottom: 12px;
         }
-        .history-row {
-            display: flex;
-            align-items: flex-start;
-            gap: 16px;
-        }
+        .history-row { display: flex; align-items: flex-start; gap: 16px; }
         .history-dp {
             width: 64px; height: 64px; border-radius: 50%; object-fit: cover;
             border: 2px solid #4ed1ff; flex-shrink: 0; background: #0d0f17;
         }
-        .history-info {
-            min-width: 0;
-            flex: 1;
-            line-height: 1.45;
-        }
-        .history-name {
-            font-size: 18px;
-            font-weight: 700;
-            color: #ffffff;
-            margin-bottom: 2px;
-            word-break: break-word;
-        }
-        .history-phone {
-            font-size: 15px;
-            color: #54a9ff;
-            word-break: break-word;
-        }
-        .history-email {
-            font-size: 15px;
-            color: #c2c6d4;
-            word-break: break-word;
-        }
-        .history-added {
-            font-size: 16px;
-            font-weight: 700;
-            color: #2ecc71;
-            margin-top: 3px;
-        }
-        .history-time {
-            font-size: 12px;
-            color: #8c92a8;
-            margin-top: 4px;
-        }
+        .history-info { min-width: 0; flex: 1; line-height: 1.45; }
+        .history-name { font-size: 18px; font-weight: 700; color: #ffffff; margin-bottom: 2px; word-break: break-word; }
+        .history-phone { font-size: 15px; color: #54a9ff; word-break: break-word; }
+        .history-email { font-size: 15px; color: #c2c6d4; word-break: break-word; }
+        .history-added { font-size: 16px; font-weight: 700; color: #2ecc71; margin-top: 3px; }
+        .history-time { font-size: 12px; color: #8c92a8; margin-top: 4px; }
         .history-msg {
-            margin-top: 12px;
-            padding: 10px 12px;
-            background: #0f111c;
-            border-left: 3px solid #f5a623;
-            border-radius: 8px;
-            font-size: 13px;
-            color: #e4e7f2;
-            word-break: break-word;
+            margin-top: 12px; padding: 10px 12px;
+            background: #0f111c; border-left: 3px solid #f5a623;
+            border-radius: 8px; font-size: 13px; color: #e4e7f2; word-break: break-word;
         }
         .history-msg b { color: #f5a623; }
         .history-empty { text-align: center; color: #999; font-size: 13px; padding: 30px 10px; }
+
+        /* --- DEPOSIT ACCOUNT MODAL --- */
+        .dep-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(6px);
+            z-index: 400;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .dep-modal-backdrop.open { display: flex; }
+        .dep-modal-card {
+            width: 100%;
+            max-width: 440px;
+            background: linear-gradient(155deg, #1b1b38, #121226);
+            border: 1.5px solid rgba(245, 166, 35, 0.45);
+            border-radius: 22px;
+            padding: 20px;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.75);
+        }
+        .dep-modal-top {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .dep-modal-top h3 { font-size: 16px; font-weight: 900; color: var(--accent-yellow); }
+        .dep-logo-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+            margin-bottom: 16px;
+        }
+        .dep-logo-card {
+            background: var(--bg-primary);
+            border: 2px solid #2b2b48;
+            border-radius: 16px;
+            padding: 14px 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .dep-logo-card.active {
+            border-color: var(--accent-yellow);
+            background: rgba(245, 166, 35, 0.14);
+        }
+        .dep-logo-card img {
+            width: 56px; height: 56px; border-radius: 50%; object-fit: contain;
+            background: #000; border: 1px solid rgba(245, 166, 35, 0.4);
+            display: block; margin: 0 auto 8px;
+        }
+        .dep-logo-card span { font-size: 13px; font-weight: 800; }
+        .dep-form-box { display: none; }
+        .dep-form-box.open { display: block; }
+        .dep-modal-status {
+            margin-top: 10px; font-size: 12.5px; font-weight: 700; text-align: center; display: none;
+        }
     </style>
 </head>
 <body>
     <div class="admin-header">
-        <i class="fas fa-shield-alt"></i>
+        <button type="button" class="header-logo-btn" id="openDepositAccountModalBtn" title="Set Deposit Account Details" aria-label="Set Deposit Account Details">
+            <i class="fas fa-shield-alt"></i>
+        </button>
         <h2>Wallet Admin Panel</h2>
     </div>
 
     <div class="container">
         <div class="card">
-            <div class="card-title"><i class="fas fa-arrow-circle-down"></i> Deposit Methods Only (ON / OFF)</div>
+            <div class="card-title"><i class="fas fa-toggle-on"></i> Instant Controls (ON / OFF)</div>
 
             <div class="toggle-row">
                 <div class="method-left">
@@ -255,6 +292,20 @@
                 </div>
                 <label class="switch">
                     <input type="checkbox" id="toggleEasyPaisa" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="toggle-row">
+                <div class="method-left">
+                    <div class="method-icon-badge"><i class="fas fa-share-alt"></i></div>
+                    <div>
+                        <b>Wallet Share Button</b>
+                        <small id="shareStateText">Loading...</small>
+                    </div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggleBalanceShare" checked>
                     <span class="slider"></span>
                 </label>
             </div>
@@ -305,6 +356,41 @@
         </div>
     </div>
 
+    <!-- Deposit Account Details Modal (Opened by Header Shield Logo) -->
+    <div id="depositAccountModal" class="dep-modal-backdrop" onclick="handleDepModalBackdrop(event)">
+        <div class="dep-modal-card" onclick="event.stopPropagation()">
+            <div class="dep-modal-top">
+                <h3>Deposit Account Details</h3>
+                <button type="button" class="back-btn" onclick="closeDepModal()"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="dep-logo-grid">
+                <div class="dep-logo-card" id="depLogoCardJC" onclick="selectDepAccountMethod('JazzCash')">
+                    <img src="https://i.ibb.co/svnPfnbR/file-000000006bcc81fd839c55d076e522f7.png" alt="JazzCash">
+                    <span>JazzCash</span>
+                </div>
+                <div class="dep-logo-card" id="depLogoCardEP" onclick="selectDepAccountMethod('EasyPaisa')">
+                    <img src="https://i.ibb.co/Zz0hY5pd/file-000000001c388230825af4133215f18c.png" alt="EasyPaisa">
+                    <span>EasyPaisa</span>
+                </div>
+            </div>
+
+            <div id="depAccountFormBox" class="dep-form-box">
+                <div class="field-group">
+                    <label id="depAccountNameLabel" for="depAccountNameInput">Account Name</label>
+                    <input type="text" id="depAccountNameInput" placeholder="Enter Account Holder Name">
+                </div>
+                <div class="field-group">
+                    <label id="depAccountNumberLabel" for="depAccountNumberInput">Account Number</label>
+                    <input type="text" id="depAccountNumberInput" placeholder="03xxxxxxxxx">
+                </div>
+                <button type="button" class="save-btn" id="saveDepAccountBtn" onclick="saveDepAccountDetails()">Save</button>
+            </div>
+
+            <div id="depModalStatus" class="dep-modal-status"></div>
+        </div>
+    </div>
+
     <!-- Separate Full History Page -->
     <div id="manual-history-page" class="history-page">
         <div class="history-page-header">
@@ -342,41 +428,179 @@
 
         const jcToggle = document.getElementById('toggleJazzCash');
         const epToggle = document.getElementById('toggleEasyPaisa');
+        const shareToggle = document.getElementById('toggleBalanceShare');
         const minDepInput = document.getElementById('minDepositInput');
         const minWitInput = document.getElementById('minWithdrawInput');
         const saveBtn = document.getElementById('btnSaveSettings');
         const toast = document.getElementById('adminToast');
 
+        let latestWalletSettings = {};
+        let selectedDepAccountMethod = null;
+        let isApplyingRemoteState = false;
+
         function syncLabels() {
-            document.getElementById('jcStateText').textContent = jcToggle.checked ? "Active in Deposit (Withdraw unaffected)" : "Hidden in Deposit (Withdraw unaffected)";
-            document.getElementById('epStateText').textContent = epToggle.checked ? "Active in Deposit (Withdraw unaffected)" : "Hidden in Deposit (Withdraw unaffected)";
+            document.getElementById('jcStateText').textContent = jcToggle.checked ? "ON - Active in Deposit" : "OFF - Hidden in Deposit";
+            document.getElementById('epStateText').textContent = epToggle.checked ? "ON - Active in Deposit" : "OFF - Hidden in Deposit";
+            document.getElementById('shareStateText').textContent = shareToggle.checked ? "ON - Shown in Wallet" : "OFF - Hidden in Wallet";
         }
 
-        jcToggle.addEventListener('change', syncLabels);
-        epToggle.addEventListener('change', syncLabels);
+        function showToast(type, message) {
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+        }
+
+        async function pushInstantToggle(field, value, prevValue, toggleEl, label) {
+            if (isApplyingRemoteState) return;
+            if ((field === 'jazzCashEnabled' || field === 'easyPaisaEnabled') && !value) {
+                const otherChecked = field === 'jazzCashEnabled' ? epToggle.checked : jcToggle.checked;
+                if (!otherChecked) {
+                    isApplyingRemoteState = true;
+                    toggleEl.checked = true;
+                    isApplyingRemoteState = false;
+                    syncLabels();
+                    showToast("err", "Kam az kam aik deposit method ON rehna zaroori hai!");
+                    return;
+                }
+            }
+
+            syncLabels();
+            try {
+                await update(settingsRef, { [field]: value });
+                latestWalletSettings[field] = value;
+                showToast("ok", `${label} ${value ? "ON" : "OFF"} ho gaya (live).`);
+            } catch (err) {
+                isApplyingRemoteState = true;
+                toggleEl.checked = prevValue;
+                isApplyingRemoteState = false;
+                syncLabels();
+                showToast("err", "Live update nahi ho saka. Firebase rules/net check karein.");
+            }
+        }
+
+        jcToggle.addEventListener('change', () => {
+            const nextVal = jcToggle.checked;
+            pushInstantToggle('jazzCashEnabled', nextVal, !nextVal, jcToggle, 'JazzCash');
+        });
+
+        epToggle.addEventListener('change', () => {
+            const nextVal = epToggle.checked;
+            pushInstantToggle('easyPaisaEnabled', nextVal, !nextVal, epToggle, 'EasyPaisa');
+        });
+
+        shareToggle.addEventListener('change', () => {
+            const nextVal = shareToggle.checked;
+            pushInstantToggle('balanceShareEnabled', nextVal, !nextVal, shareToggle, 'Wallet Share');
+        });
 
         onValue(settingsRef, (snap) => {
             const data = snap.val() || {};
+            latestWalletSettings = data;
+            isApplyingRemoteState = true;
             jcToggle.checked = data.jazzCashEnabled !== false;
             epToggle.checked = data.easyPaisaEnabled !== false;
+            shareToggle.checked = data.balanceShareEnabled !== false;
+            isApplyingRemoteState = false;
             minDepInput.value = Number(data.minDeposit) || 50;
             minWitInput.value = Number(data.minWithdraw) || 200;
             syncLabels();
+
+            if (selectedDepAccountMethod) {
+                populateDepAccountInputs(selectedDepAccountMethod);
+            }
         });
+
+        function populateDepAccountInputs(method) {
+            const nameInput = document.getElementById('depAccountNameInput');
+            const numInput = document.getElementById('depAccountNumberInput');
+            if (method === 'JazzCash') {
+                nameInput.value = (latestWalletSettings.jazzCashName || '').toString();
+                numInput.value = (latestWalletSettings.jazzCashNumber || '').toString();
+                document.getElementById('depAccountNameLabel').textContent = 'JazzCash Account Name';
+                document.getElementById('depAccountNumberLabel').textContent = 'JazzCash Account Number';
+            } else {
+                nameInput.value = (latestWalletSettings.easyPaisaName || '').toString();
+                numInput.value = (latestWalletSettings.easyPaisaNumber || '').toString();
+                document.getElementById('depAccountNameLabel').textContent = 'EasyPaisa Account Name';
+                document.getElementById('depAccountNumberLabel').textContent = 'EasyPaisa Account Number';
+            }
+        }
+
+        window.openDepModal = () => {
+            selectedDepAccountMethod = null;
+            document.getElementById('depLogoCardJC').classList.remove('active');
+            document.getElementById('depLogoCardEP').classList.remove('active');
+            document.getElementById('depAccountFormBox').classList.remove('open');
+            const statusEl = document.getElementById('depModalStatus');
+            statusEl.style.display = 'none';
+            document.getElementById('depositAccountModal').classList.add('open');
+        };
+
+        window.closeDepModal = () => {
+            document.getElementById('depositAccountModal').classList.remove('open');
+        };
+
+        window.handleDepModalBackdrop = (e) => {
+            if (e.target && e.target.id === 'depositAccountModal') {
+                closeDepModal();
+            }
+        };
+
+        window.selectDepAccountMethod = (method) => {
+            selectedDepAccountMethod = method;
+            document.getElementById('depLogoCardJC').classList.toggle('active', method === 'JazzCash');
+            document.getElementById('depLogoCardEP').classList.toggle('active', method === 'EasyPaisa');
+            document.getElementById('depAccountFormBox').classList.add('open');
+            document.getElementById('depModalStatus').style.display = 'none';
+            populateDepAccountInputs(method);
+        };
+
+        window.saveDepAccountDetails = async () => {
+            if (!selectedDepAccountMethod) return;
+            const name = document.getElementById('depAccountNameInput').value.trim();
+            const number = document.getElementById('depAccountNumberInput').value.trim();
+            const statusEl = document.getElementById('depModalStatus');
+            const btn = document.getElementById('saveDepAccountBtn');
+
+            if (!name || !number) {
+                statusEl.className = 'dep-modal-status toast err';
+                statusEl.textContent = 'Name aur Number dono likhein!';
+                statusEl.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            try {
+                const payload = selectedDepAccountMethod === 'JazzCash'
+                    ? { jazzCashName: name, jazzCashNumber: number }
+                    : { easyPaisaName: name, easyPaisaNumber: number };
+                await update(settingsRef, payload);
+                latestWalletSettings = { ...latestWalletSettings, ...payload };
+                statusEl.className = 'dep-modal-status toast ok';
+                statusEl.textContent = `${selectedDepAccountMethod} deposit details saved!`;
+                statusEl.style.display = 'block';
+                setTimeout(() => closeDepModal(), 800);
+            } catch (err) {
+                statusEl.className = 'dep-modal-status toast err';
+                statusEl.textContent = 'Save nahi ho saka. Firebase rules/net check karein.';
+                statusEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        document.getElementById('openDepositAccountModalBtn').addEventListener('click', window.openDepModal);
 
         saveBtn.addEventListener('click', async () => {
             const minDeposit = parseFloat(minDepInput.value);
             const minWithdraw = parseFloat(minWitInput.value);
 
             if (!minDeposit || minDeposit < 1 || !minWithdraw || minWithdraw < 1) {
-                toast.className = "toast err";
-                toast.textContent = "Valid minimum amounts enter karein!";
+                showToast("err", "Valid minimum amounts enter karein!");
                 return;
             }
 
             if (!jcToggle.checked && !epToggle.checked) {
-                toast.className = "toast err";
-                toast.textContent = "Kam az kam aik deposit method ON rakhein!";
+                showToast("err", "Kam az kam aik deposit method ON rakhein!");
                 return;
             }
 
@@ -385,14 +609,13 @@
                 await update(settingsRef, {
                     jazzCashEnabled: jcToggle.checked,
                     easyPaisaEnabled: epToggle.checked,
+                    balanceShareEnabled: shareToggle.checked,
                     minDeposit,
                     minWithdraw
                 });
-                toast.className = "toast ok";
-                toast.textContent = "Settings saved! Deposit methods & limits live update ho gaye.";
+                showToast("ok", "Settings saved! Deposit methods, share button & limits live update ho gaye.");
             } catch (e) {
-                toast.className = "toast err";
-                toast.textContent = "Save nahi ho saka. Firebase rules/net check karein.";
+                showToast("err", "Save nahi ho saka. Firebase rules/net check karein.");
             } finally {
                 saveBtn.disabled = false;
             }
