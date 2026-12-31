@@ -122,6 +122,7 @@
         .manual-card input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; background: #0F0C29; color: white; text-align: center; display: block; margin-left: auto; margin-right: auto; }
         .manual-card button.full-action { color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; margin-top: 8px; }
         .search-btn { background: #4ed1ff !important; color: #0F0C29 !important; width: 90% !important; margin-left: auto !important; margin-right: auto !important; display: block !important; border: none; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+        .search-btn:disabled { opacity: 0.7; cursor: wait; }
         .approve-btn { background: #2ecc71; color: #07190f !important; }
 
         .user-preview-box {
@@ -339,7 +340,7 @@
             </div>
             <p style="font-size: 12px; color: #aaa; text-align: center;">Email ya Phone Number likhein dhoondne ke liye</p>
             <input type="text" id="user-search-input" placeholder="Enter Email OR Phone Number">
-            <button type="button" class="search-btn" onclick="searchMatchedUser()">SEARCH</button>
+            <button type="button" class="search-btn" id="user-search-btn" onclick="searchMatchedUser()">SEARCH</button>
 
             <div id="user-preview-box" class="user-preview-box">
                 <img id="user-preview-dp" src="https://via.placeholder.com/50" alt="DP" class="user-preview-dp">
@@ -640,11 +641,32 @@
         let allUsersCache = {};
         let selectedUserUid = null;
 
+        function normalizePhone(val) {
+            const digits = String(val || '').replace(/\D/g, '');
+            if (digits.startsWith('92') && digits.length >= 12) return '0' + digits.slice(2);
+            return digits;
+        }
+
+        function extractUserFields(uid, rawUser) {
+            const u = rawUser && typeof rawUser === 'object' ? rawUser : {};
+            const p = u.profile && typeof u.profile === 'object' ? u.profile : {};
+            return {
+                uid,
+                name: u.name || u.displayName || p.name || 'No Name',
+                email: (u.email || p.email || '').toString().trim(),
+                phone: (u.phone || u.phoneNumber || u.mobile || p.phone || '').toString().trim(),
+                profilePic: u.profilePic || u.photoURL || p.profilePic || 'https://via.placeholder.com/50',
+                wallet: Number(u.wallet ?? p.wallet ?? 0) || 0
+            };
+        }
+
         database.ref('users').on('value', (snap) => {
             allUsersCache = snap.val() || {};
             if (selectedUserUid && allUsersCache[selectedUserUid]) {
                 renderUserPreview(selectedUserUid, allUsersCache[selectedUserUid]);
             }
+        }, (err) => {
+            console.warn('Users listener error:', err);
         });
 
         function escapeHtml(str) {
@@ -707,20 +729,29 @@
             renderHistoryList(list);
         });
 
-        function findUserByQuery(query) {
-            const q = (query || "").trim().toLowerCase();
+        function findUserInCache(query) {
+            const q = (query || '').trim().toLowerCase();
             if (!q) return null;
-            for (const [uid, user] of Object.entries(allUsersCache)) {
-                const email = (user.email || "").trim().toLowerCase();
-                const phone = (user.phone || "").toString().trim().toLowerCase();
-                if (email === q || phone === q) {
-                    return { uid, user };
+            const qDigits = normalizePhone(q);
+
+            for (const [uid, rawUser] of Object.entries(allUsersCache)) {
+                const info = extractUserFields(uid, rawUser);
+                const emailLower = info.email.toLowerCase();
+                const phoneLower = info.phone.toLowerCase();
+                const phoneDigits = normalizePhone(info.phone);
+
+                if (uid.toLowerCase() === q || emailLower === q || phoneLower === q) {
+                    return { uid, user: rawUser };
+                }
+                if (qDigits && qDigits.length >= 7 && phoneDigits === qDigits) {
+                    return { uid, user: rawUser };
                 }
             }
             return null;
         }
 
-        function renderUserPreview(uid, u) {
+        function renderUserPreview(uid, rawUser) {
+            const info = extractUserFields(uid, rawUser);
             selectedUserUid = uid;
             const box = document.getElementById('user-preview-box');
             const dp = document.getElementById('user-preview-dp');
@@ -729,46 +760,56 @@
             const phoneEl = document.getElementById('user-preview-phone');
             const emailEl = document.getElementById('user-preview-email');
 
-            dp.src = u.profilePic || 'https://via.placeholder.com/50';
-            nameEl.innerText = u.name || u.displayName || 'No Name';
-            walletEl.innerText = `Wallet: RS. ${Number(u.wallet) || 0}`;
-            phoneEl.innerText = `Phone: ${u.phone || 'N/A'}`;
-            emailEl.innerText = `Email: ${u.email || 'N/A'}`;
+            dp.src = info.profilePic;
+            nameEl.innerText = info.name;
+            walletEl.innerText = `Wallet: RS. ${info.wallet}`;
+            phoneEl.innerText = `Phone: ${info.phone || 'N/A'}`;
+            emailEl.innerText = `Email: ${info.email || 'N/A'}`;
             box.style.display = 'block';
         }
 
+        function setSearchingState(isSearching) {
+            const btn = document.getElementById('user-search-btn');
+            if (!btn) return;
+            btn.disabled = isSearching;
+            btn.innerText = isSearching ? 'SEARCHING...' : 'SEARCH';
+        }
+
         function searchMatchedUser() {
-            const query = document.getElementById('user-search-input').value.trim();
+            const input = document.getElementById('user-search-input');
+            const query = (input ? input.value : '').trim();
             const box = document.getElementById('user-preview-box');
             selectedUserUid = null;
 
             if (!query) {
                 box.style.display = 'none';
-                alert("Email ya Phone Number likhein!");
+                alert('Email ya Phone Number likhein!');
                 return;
             }
 
-            const match = findUserByQuery(query);
-            if (match) {
-                renderUserPreview(match.uid, match.user);
+            const cachedMatch = findUserInCache(query);
+            if (cachedMatch) {
+                renderUserPreview(cachedMatch.uid, cachedMatch.user);
                 return;
             }
 
-            database.ref('users').orderByChild('email').equalTo(query).once('value', (snapshot) => {
-                if (snapshot.exists()) {
-                    const uid = Object.keys(snapshot.val())[0];
-                    renderUserPreview(uid, snapshot.val()[uid]);
+            setSearchingState(true);
+            database.ref('users').once('value').then((snap) => {
+                const raw = snap.val() || {};
+                allUsersCache = raw;
+                const freshMatch = findUserInCache(query);
+                if (freshMatch) {
+                    renderUserPreview(freshMatch.uid, freshMatch.user);
                 } else {
-                    database.ref('users').orderByChild('phone').equalTo(query).once('value', (phoneSnap) => {
-                        if (phoneSnap.exists()) {
-                            const uid = Object.keys(phoneSnap.val())[0];
-                            renderUserPreview(uid, phoneSnap.val()[uid]);
-                        } else {
-                            box.style.display = 'none';
-                            alert("User nahi mila!");
-                        }
-                    });
+                    box.style.display = 'none';
+                    alert('User nahi mila! Email ya Phone Number check karein.');
                 }
+            }).catch((err) => {
+                console.error('Search error:', err);
+                box.style.display = 'none';
+                alert('Search nahi ho saka: ' + (err && err.message ? err.message : 'Network/Permission error'));
+            }).finally(() => {
+                setSearchingState(false);
             });
         }
 
@@ -778,7 +819,7 @@
                 title: title,
                 message: message,
                 time: Date.now(),
-                status: "unread"
+                status: 'unread'
             });
         }
 
@@ -787,47 +828,44 @@
             const amount = parseInt(document.getElementById('wallet-amount').value, 10);
             const customMsg = document.getElementById('custom-message').value.trim();
 
-            if (!amount || isNaN(amount)) return alert("Amount bharein!");
+            if (!amount || isNaN(amount)) return alert('Amount bharein!');
 
             if (selectedUserUid) {
                 addBalance(selectedUserUid, amount, customMsg);
                 return;
             }
 
-            if (!searchQuery) return alert("Email/Phone aur Amount dono bharein!");
+            if (!searchQuery) return alert('Email/Phone aur Amount dono bharein!');
 
-            const match = findUserByQuery(searchQuery);
+            const match = findUserInCache(searchQuery);
             if (match) {
                 addBalance(match.uid, amount, customMsg);
                 return;
             }
 
-            database.ref('users').orderByChild('email').equalTo(searchQuery).once('value', (snapshot) => {
-                if (snapshot.exists()) {
-                    let uid = Object.keys(snapshot.val())[0];
-                    addBalance(uid, amount, customMsg);
+            try {
+                const snap = await database.ref('users').once('value');
+                allUsersCache = snap.val() || {};
+                const freshMatch = findUserInCache(searchQuery);
+                if (freshMatch) {
+                    addBalance(freshMatch.uid, amount, customMsg);
                 } else {
-                    database.ref('users').orderByChild('phone').equalTo(searchQuery).once('value', (phoneSnap) => {
-                        if (phoneSnap.exists()) {
-                            let uid = Object.keys(phoneSnap.val())[0];
-                            addBalance(uid, amount, customMsg);
-                        } else {
-                            alert("User nahi mila!");
-                        }
-                    });
+                    alert('User nahi mila!');
                 }
-            });
+            } catch (err) {
+                alert('Error: ' + (err && err.message ? err.message : 'User lookup failed'));
+            }
         }
 
         function saveManualHistory(uid, amount, customMsg) {
-            const u = allUsersCache[uid] || {};
+            const info = extractUserFields(uid, allUsersCache[uid] || {});
             const historyRef = database.ref('manualWalletHistory').push();
             return historyRef.set({
                 uid: uid,
-                name: u.name || u.displayName || 'No Name',
-                email: u.email || 'N/A',
-                phone: u.phone || 'N/A',
-                profilePic: u.profilePic || 'https://via.placeholder.com/64',
+                name: info.name,
+                email: info.email || 'N/A',
+                phone: info.phone || 'N/A',
+                profilePic: info.profilePic,
                 amount: amount,
                 message: customMsg || '',
                 time: Date.now()
@@ -838,15 +876,15 @@
             const btn = document.getElementById('add-balance-btn');
             if (btn) {
                 btn.disabled = true;
-                btn.innerText = "ADDING...";
+                btn.innerText = 'ADDING...';
             }
             const finalMessage = customMsg ? customMsg : `Admin ne aapke wallet mein RS. ${amount} add kiye hain.`;
             const walletRef = database.ref('users/' + uid + '/wallet');
 
-            walletRef.transaction(curr => (Number(curr) || 0) + amount, (error, committed, snapshot) => {
+            walletRef.transaction(curr => (Number(curr) || 0) + amount, (error, committed) => {
                 if (error) {
-                    if (btn) { btn.disabled = false; btn.innerText = "ADD BALANCE NOW"; }
-                    alert("Error: " + error.message);
+                    if (btn) { btn.disabled = false; btn.innerText = 'ADD BALANCE NOW'; }
+                    alert('Error: ' + error.message);
                     return;
                 }
                 if (!committed) {
@@ -855,8 +893,8 @@
                         return walletRef.set(nextVal);
                     }).then(() => finishAddBalance(uid, amount, finalMessage, customMsg, btn))
                       .catch(err => {
-                          if (btn) { btn.disabled = false; btn.innerText = "ADD BALANCE NOW"; }
-                          alert("Error: " + err.message);
+                          if (btn) { btn.disabled = false; btn.innerText = 'ADD BALANCE NOW'; }
+                          alert('Error: ' + err.message);
                       });
                     return;
                 }
@@ -865,19 +903,32 @@
         }
 
         function finishAddBalance(uid, amount, finalMessage, customMsg, btn) {
-            sendNotification(uid, "Wallet Updated", finalMessage);
-            saveManualHistory(uid, amount, customMsg).catch((e) => console.error("History save error:", e));
-            alert("Balance Successfully Added!");
-            document.getElementById('wallet-amount').value = "";
-            document.getElementById('user-search-input').value = "";
-            document.getElementById('custom-message').value = "";
+            sendNotification(uid, 'Wallet Updated', finalMessage);
+            saveManualHistory(uid, amount, customMsg).catch((e) => console.error('History save error:', e));
+            alert('Balance Successfully Added!');
+            document.getElementById('wallet-amount').value = '';
+            document.getElementById('user-search-input').value = '';
+            document.getElementById('custom-message').value = '';
             selectedUserUid = null;
             document.getElementById('user-preview-box').style.display = 'none';
             if (btn) {
                 btn.disabled = false;
-                btn.innerText = "ADD BALANCE NOW";
+                btn.innerText = 'ADD BALANCE NOW';
             }
         }
+
+        window.openHistoryPage = openHistoryPage;
+        window.closeHistoryPage = closeHistoryPage;
+        window.searchMatchedUser = searchMatchedUser;
+        window.manualAddWallet = manualAddWallet;
+
+        document.getElementById('user-search-btn')?.addEventListener('click', searchMatchedUser);
+        document.getElementById('user-search-input')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchMatchedUser();
+            }
+        });
     </script>
 </body>
 </html>
